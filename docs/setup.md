@@ -17,7 +17,7 @@ over SSH on your network.
 Clone the repo and run the installer as the user that logs in to the desktop:
 
 ```bash
-git clone https://github.com/<you>/claude-board.git
+git clone https://github.com/mikejobson/claude-board.git
 cd claude-board
 ./pi/install.sh
 ```
@@ -56,7 +56,7 @@ Undo it with `sudo cp /etc/xdg/labwc/autostart.orig /etc/xdg/labwc/autostart`.
 Check you can reach the Pi first (`ssh pi@your-pi true`), then:
 
 ```bash
-git clone https://github.com/<you>/claude-board.git
+git clone https://github.com/mikejobson/claude-board.git
 cd claude-board
 ./mac/install.sh pi@your-pi
 ```

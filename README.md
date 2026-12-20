@@ -81,4 +81,4 @@ Full steps are in [docs/setup.md](docs/setup.md).
 
 ## Licence
 
-To be confirmed.
+[MIT](LICENSE). Claude and Anthropic are trademarks of Anthropic, PBC.
