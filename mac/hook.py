@@ -108,7 +108,7 @@ def update(s, ev, now):
                  turn_secs=round(now - start) if start else None,
                  activity="Stopped with an error" if name == "StopFailure" else "Finished", detail="")
         s.pop("turn_start", None)
-    if ev.get("cwd"):
+    if ev.get("cwd") and not s.get("project"):   # the folder the session started in; it keeps that name
         s["project"] = project_of(ev["cwd"])
     s["updated"] = now
     return (s.get("state"), s.get("kind")) != before
