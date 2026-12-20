@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, height=800">
+<title>Claude Board</title>
+<style>
+  :root {
+    --bg: #121211; --panel: #1d1c1a; --panel2: #262522; --line: #2e2c29; --text: #f0eee6; --muted: #9a968c;
+    --ok: #4caf7d; --minor: #e8b339; --major: #e8813a; --critical: #e5484d; --maint: #5b8def;
+    --clay: #d97757; --clay-dark: #b85f42; --news: #8f8ae0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: none; user-select: none; }
+  body { display: grid; grid-template-rows: 76px 1fr 92px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
+  .label { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+  .tile-tap { transition: transform .12s; } .tile-tap:active { transform: scale(.98); }
+
+  /* ================= Top bar ================= */
+  .top { display: grid; grid-template-columns: 190px 1fr 190px; align-items: center; gap: 18px; padding: 12px 24px 6px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .brand svg { width: 42px; height: 36px; }
+  .brand svg rect { shape-rendering: crispEdges; }
+  .brand .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  .brand small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+  .ticker { height: 52px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line); overflow: hidden;
+    position: relative; display: flex; align-items: center; }
+  .tk { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 0 22px 0 8px; font-size: 18px; }
+  .tk.in { animation: tkIn .55s cubic-bezier(.2,.9,.25,1) both; }
+  .tk.out { animation: tkOut .45s ease-in both; }
+  @keyframes tkIn { from { transform: translateY(105%); opacity: 0; } }
+  @keyframes tkOut { to { transform: translateY(-105%); opacity: 0; } }
+  .tk .tag { flex: none; height: 36px; padding: 0 14px 0 12px; border-radius: 18px; display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--state) 20%, transparent); color: var(--state); }
+  .tk .tag i { width: 9px; height: 9px; border-radius: 50%; background: var(--state); animation: glow 2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--state) 25%, transparent); } }
+  .tk .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dcd9d0; }
+  .tk .tx b { color: var(--text); font-weight: 650; }
+  .tk-prog { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--state, var(--clay)); opacity: .6;
+    animation: prog var(--dur) linear forwards; transform-origin: left; transform: scaleX(0); width: 100%; }
+  .clock { text-align: right; }
+  .clock .time { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+  .clock .date { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+  .refreshing .clock .date::before { content: "↻ refreshing · "; color: var(--clay); }
+
+  /* ================= Pages ================= */
+  .pages { overflow: hidden; position: relative; }
+  .track { display: flex; width: 5120px; height: 100%; transition: transform .75s cubic-bezier(.7,0,.25,1); }
+  .page { width: 1280px; height: 100%; padding: 10px 24px 4px; display: grid; gap: 16px; min-height: 0; }
+  .page > * { min-height: 0; }
+
+  /* ---------- Home ---------- */
+  .p-home { grid-template-columns: 1fr 470px; }
+  .scene { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line);
+    background: radial-gradient(ellipse at 80% 0%, #2b211d 0%, transparent 55%), linear-gradient(#181716, #1f1d1b 70%); }
+  .scene.day { background: radial-gradient(ellipse at 82% 8%, #3a2a22 0%, transparent 55%), linear-gradient(#201c1a, #262320 70%); }
+  .star { position: absolute; width: 3px; height: 3px; background: #f0eee6; border-radius: 1px; opacity: .15;
+    animation: twinkle var(--t) ease-in-out infinite var(--d); }
+  @keyframes twinkle { 50% { opacity: .8; } }
+  .scene.day .star { display: none; }
+  .orb-sky { position: absolute; right: 64px; top: 46px; width: 74px; height: 74px; border-radius: 50%;
+    background: #e9e3d3; box-shadow: 0 0 60px 10px rgba(233,227,211,.12); }
+  .orb-sky::after { content: ""; position: absolute; width: 74px; height: 74px; border-radius: 50%; left: 20px; top: -12px; background: #1b1a18; }
+  .scene.day .orb-sky { background: var(--clay); box-shadow: 0 0 80px 22px rgba(217,119,87,.25); animation: sunpulse 6s ease-in-out infinite; }
+  .scene.day .orb-sky::after { display: none; }
+  @keyframes sunpulse { 50% { box-shadow: 0 0 100px 34px rgba(217,119,87,.32); } }
+  .cloud { position: absolute; height: 14px; background: #2c2a27; border-radius: 2px; opacity: .8; animation: drift linear infinite; }
+  .cloud::before { content: ""; position: absolute; left: 14px; top: -10px; width: 50%; height: 10px; background: inherit; }
+  @keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(820px); } }
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: #2a2724;
+    border-top: 6px solid #3a3531; }
+  .ground::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 6px;
+    background: repeating-linear-gradient(90deg, #33302c 0 18px, transparent 18px 40px); animation: scroll 8s linear infinite; }
+  .scene[data-mood="sleep"] .ground::before, .scene[data-mood="worried"] .ground::before { animation-play-state: paused; }
+  @keyframes scroll { to { background-position: -40px 0; } }
+  .hud { position: absolute; left: 26px; top: 24px; display: flex; gap: 10px; }
+  .hud .h { background: rgba(18,18,17,.6); border: 1px solid var(--line); border-radius: 14px; padding: 9px 14px; }
+  .hud .h .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hud .h .k { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-top: 1px; }
+  .hud .h.cost .v { color: var(--clay); }
+
+  .bubble { position: absolute; left: 34px; bottom: 236px; max-width: 520px; background: var(--panel2); border: 1px solid #3a3733;
+    border-radius: 18px; padding: 16px 20px; font-size: 24px; line-height: 1.3; font-weight: 500;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .3s; }
+  .bubble.pop { animation: bubblePop .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes bubblePop { from { transform: scale(.85); opacity: 0; } }
+  .bubble::after { content: ""; position: absolute; left: 92px; bottom: -11px; width: 20px; height: 20px; background: var(--panel2);
+    border-right: 1px solid #3a3733; border-bottom: 1px solid #3a3733; transform: rotate(45deg); }
+  .bubble b { color: var(--clay); font-weight: 750; }
+  .bubble .sub { display: block; color: var(--muted); font-size: 16px; margin-top: 6px; font-weight: 400; }
+
+  .walker { position: absolute; left: 60px; bottom: 56px; width: 168px; height: 144px; }
+  .critter { width: 168px; height: 144px; display: block; overflow: visible; transform-origin: 50% 100%; }
+  .critter rect { shape-rendering: crispEdges; }
+  .shadow { position: absolute; left: 24px; right: 24px; bottom: -8px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.35); }
+  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  .legs-a, .legs-b { transform-box: fill-box; }
+  .zzz, .bang, .heart, .spark { position: absolute; font-weight: 800; pointer-events: none; opacity: 0; }
+  .scene[data-mood="idle"] .critter { animation: bob 2.6s ease-in-out infinite; }
+  .scene[data-mood="idle"] .walker { animation: stroll 30s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-5px); } }
+  @keyframes stroll {
+    0%, 25% { transform: translateX(0) scaleX(1); }
+    45% { transform: translateX(420px) scaleX(1); } 46%, 62% { transform: translateX(420px) scaleX(-1); }
+    82%, 100% { transform: translateX(0) scaleX(-1); } }
+  .scene[data-mood="idle"] .legs-a { animation: patter .5s steps(1) infinite; }
+  .scene[data-mood="idle"] .legs-b { animation: patter .5s steps(1) infinite .25s; }
+  .scene[data-mood="working"] .critter { animation: bounce .55s ease-in-out infinite; }
+  .scene[data-mood="working"] .legs-a { animation: patter .28s steps(1) infinite; }
+  .scene[data-mood="working"] .legs-b { animation: patter .28s steps(1) infinite .14s; }
+  @keyframes bounce { 50% { transform: translateY(-10px) scaleY(1.03); } }
+  @keyframes patter { 0% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .scene[data-mood="working"] .spark { animation: spark 1.4s ease-out infinite; color: var(--clay); font-size: 26px; }
+  .spark.s2 { animation-delay: .45s !important; } .spark.s3 { animation-delay: .9s !important; }
+  @keyframes spark { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), -60px) scale(1.2); } }
+  .scene[data-mood="sleep"] .critter { animation: breathe 4s ease-in-out infinite; }
+  .scene[data-mood="sleep"] .eyes { animation: none; transform: scaleY(.15); }
+  @keyframes breathe { 50% { transform: scale(1.04, .97); } }
+  .scene[data-mood="sleep"] .zzz { animation: zzz 3.6s ease-out infinite; color: var(--muted); font-size: 24px; }
+  .zzz.z2 { animation-delay: 1.2s !important; font-size: 30px !important; } .zzz.z3 { animation-delay: 2.4s !important; font-size: 36px !important; }
+  @keyframes zzz { 0% { opacity: 0; transform: translate(0,0); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(40px,-70px); } }
+  .scene[data-mood="worried"] .critter { animation: shake .5s ease-in-out infinite; }
+  @keyframes shake { 25% { transform: translateX(-4px) rotate(-2deg); } 75% { transform: translateX(4px) rotate(2deg); } }
+  .scene[data-mood="worried"] .bang { opacity: 1; animation: pop 1s ease-in-out infinite; color: var(--critical); font-size: 44px; }
+  @keyframes pop { 50% { transform: translateY(-6px) scale(1.15); } }
+  .scene.jump .critter { animation: jump .7s cubic-bezier(.3,1.6,.5,1) !important; }
+  @keyframes jump { 40% { transform: translateY(-60px) scaleY(1.06); } 70% { transform: translateY(0) scaleY(.88); } }
+  .scene.jump .heart { animation: heart 1.1s ease-out; color: var(--critical); font-size: 36px; }
+  @keyframes heart { 0% { opacity: 0; transform: translateY(0) scale(.4); } 30% { opacity: 1; transform: translateY(-30px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-80px) scale(1); } }
+
+  .cells { display: grid; grid-template-rows: 1fr 1fr; gap: 16px; }
+  .cell { padding: 22px 26px 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+  .cell::before { content: ""; position: absolute; inset: auto -40px -80px auto; width: 220px; height: 220px; border-radius: 50%;
+    background: radial-gradient(color-mix(in srgb, var(--state) 16%, transparent), transparent 70%); }
+  .batt { position: relative; height: 92px; margin-right: 18px; border: 4px solid color-mix(in srgb, var(--state) 55%, var(--line));
+    border-radius: 16px; padding: 7px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  .batt::after { content: ""; position: absolute; right: -16px; top: 26px; width: 10px; height: 32px; border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--state) 55%, var(--line)); }
+  .batt i { border-radius: 6px; background: var(--panel2); transition: background .35s, box-shadow .35s; position: relative; overflow: hidden; }
+  .batt i.on { background: var(--state); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--state) 70%, transparent); }
+  .batt i.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
+    transform: translateX(-120%); animation: shine 4s ease-in-out infinite var(--sd); }
+  @keyframes shine { 30%, 100% { transform: translateX(120%); } }
+  .cell.low .batt i.on { animation: lowblink 1.4s ease-in-out infinite; }
+  @keyframes lowblink { 50% { opacity: .45; } }
+  .cell .row1 { display: flex; justify-content: space-between; align-items: baseline; }
+  .cell .row2 { display: flex; justify-content: space-between; align-items: flex-end; }
+  .cell .pct { font-size: 64px; font-weight: 750; line-height: .9; font-variant-numeric: tabular-nums; color: var(--state); }
+  .cell .pct small { font-size: 20px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .cell .reset { text-align: right; font-size: 16px; color: var(--muted); line-height: 1.45; }
+  .cell .reset b { color: var(--text); font-size: 20px; font-weight: 650; }
+  .cell .asof { font-size: 12.5px; color: var(--muted); }
+  .cell.empty .pct { font-size: 34px; color: var(--muted); }
+
+
+  /* ---------- weather ---------- */
+  .wx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .drop { position: absolute; top: -40px; width: 2px; height: 20px; border-radius: 1px;
+    background: linear-gradient(rgba(170,190,225,0), rgba(170,190,225,.75)); animation: fall var(--t) linear infinite var(--d); }
+  @keyframes fall { from { transform: translate(0, 0) rotate(10deg); } to { transform: translate(-120px, 720px) rotate(10deg); } }
+  .flake { position: absolute; top: -12px; width: 6px; height: 6px; background: #ebe8e0; opacity: .85; animation: snow var(--t) linear infinite var(--d); }
+  @keyframes snow { 25% { transform: translate(14px, 175px); } 50% { transform: translate(-10px, 350px); }
+    75% { transform: translate(12px, 525px); } 100% { transform: translate(0, 700px); } }
+  .fogband { position: absolute; left: -50%; width: 200%; height: 160px; border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(205,200,190,.16), transparent 70%); animation: fogdrift 28s ease-in-out infinite alternate; }
+  @keyframes fogdrift { to { transform: translateX(22%); } }
+  .flash { position: absolute; inset: 0; background: #dfe6ff; opacity: 0; animation: flash 11s infinite; }
+  @keyframes flash { 0%, 86%, 100% { opacity: 0; } 87% { opacity: .38; } 88% { opacity: 0; } 89.5% { opacity: .55; } 91.5% { opacity: 0; } }
+  .scene.grey { background: linear-gradient(#1d1d1c, #232220 70%) !important; }
+  .scene.grey .star, .scene.grey .orb-sky { display: none; }
+  .scene.grey .cloud { background: #353330; }
+  .scene.wx-snow .ground { border-top-color: #d9d6cf; background: #3a3836; }
+  .scene.wx-rain .ground, .scene.wx-storm .ground { background: #232120; }
+  .scene.wx-rain .ground::after, .scene.wx-storm .ground::after { content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 4px;
+    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(150,170,210,.25) 60px 110px, transparent 110px 170px); animation: shimmer 3s ease-in-out infinite; }
+  @keyframes shimmer { 50% { opacity: .3; } }
+  .wxcard { position: absolute; right: 24px; top: 24px; text-align: right; background: rgba(18,18,17,.6); border: 1px solid var(--line);
+    border-radius: 16px; padding: 12px 18px; min-width: 210px; }
+  .wxcard .loc { font-size: 13px; color: var(--muted); letter-spacing: .06em; display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+  .wxcard .loc svg { width: 12px; height: 15px; color: var(--clay); }
+  .wxcard .tnow { font-size: 44px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .wxcard .wdesc { font-size: 16px; font-weight: 600; }
+  .wxcard .wsub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .orb-sky { right: 290px !important; top: 40px !important; }
+  .umbrella { position: absolute; left: 14px; top: -88px; width: 140px; height: 100px; display: none; overflow: visible; }
+  .umbrella rect { shape-rendering: crispEdges; }
+  .scene.wet .umbrella { display: block; animation: sway 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  @keyframes sway { 50% { transform: rotate(-4deg); } }
+  .scene.wet .bubble { bottom: 306px; }
+  .scene.cold .shiv { animation: shiver .14s linear infinite; }
+  @keyframes shiver { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+
+  /* ---------- Usage ---------- */
+  .p-usage { grid-template-columns: 1fr 420px; }
+  .u-main { padding: 22px 24px 18px; display: grid; grid-template-rows: auto auto 1fr; gap: 16px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .head .wk { font-size: 15px; color: var(--muted); } .head .wk b { color: var(--text); }
+  .stale { color: var(--minor); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { background: var(--panel2); border-radius: 16px; padding: 14px 18px; position: relative; overflow: hidden; }
+  .stat .v { font-size: 36px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .stat.cost .v { color: var(--clay); }
+  .stat .ic { position: absolute; right: 14px; top: 14px; width: 22px; height: 22px; color: #4a4642; }
+  .chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 16px; min-height: 0; }
+  .bar { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 8px; min-height: 0; justify-items: center; }
+  .bar .area { position: relative; width: 100%; max-width: 70px; margin-top: 24px; }
+  .bar .col { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 10px 10px 4px 4px;
+    background: linear-gradient(color-mix(in srgb, var(--clay) 55%, var(--panel2)), color-mix(in srgb, var(--clay) 30%, var(--panel2)));
+    height: 0; transition: height 1.1s cubic-bezier(.2,.8,.2,1); min-height: 4px; }
+  .bar .c { position: absolute; left: -12px; right: -12px; bottom: calc(100% + 5px); text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar.today .col { background: linear-gradient(#e8916f, var(--clay)); box-shadow: 0 0 24px -4px rgba(217,119,87,.6); }
+  .bar.today .c { color: var(--text); font-weight: 700; }
+  .bar .d { font-size: 14px; color: var(--muted); }
+  .bar.today .d { color: var(--text); font-weight: 700; }
+  .u-side { padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; align-items: end; height: 120px; }
+  .hours div { background: var(--clay); border-radius: 3px 3px 0 0; min-height: 3px; height: 0; transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .hours div.now { background: #f0a789; }
+  .hours-l { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .models { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
+  .model .mt { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 6px; }
+  .model .mt span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .model .mb { height: 10px; border-radius: 5px; background: var(--panel2); overflow: hidden; }
+  .model .mb i { display: block; height: 100%; border-radius: 5px; background: var(--clay); width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+  .model:nth-child(2) .mb i { background: #c9a36a; } .model:nth-child(3) .mb i { background: #8f8ae0; } .model:nth-child(4) .mb i { background: #5fa8a0; }
+
+  /* ---------- Status ---------- */
+  .p-status { grid-template-columns: 1fr 470px; }
+  .s-left { display: grid; grid-template-rows: 168px 1fr; gap: 16px; }
+  .hero { display: flex; align-items: center; gap: 44px; padding: 0 44px; position: relative; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 10% 50%, color-mix(in srgb, var(--state) 18%, transparent), transparent 60%); }
+  .big-orb { position: relative; width: 88px; height: 88px; flex: none; }
+  .big-orb i { position: absolute; inset: 0; border-radius: 50%; background: var(--state); }
+  .big-orb span { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--state); animation: ring 3s ease-out infinite; opacity: 0; }
+  .big-orb span:nth-child(2) { animation-delay: 1s; } .big-orb span:nth-child(3) { animation-delay: 2s; }
+  @keyframes ring { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.7); opacity: 0; } }
+  .big-orb svg { position: absolute; inset: 22px; color: #141413; }
+  .hero h2 { font-size: 36px; font-weight: 700; position: relative; }
+  .hero p { font-size: 16px; color: var(--muted); margin-top: 6px; position: relative; }
+  .svc { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 12px; }
+  .tile { padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden;
+    border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+  .tile::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--state); }
+  .tile.bad { border-color: color-mix(in srgb, var(--state) 60%, var(--line));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--state) 14%, var(--panel)), var(--panel) 60%); }
+  .tile .n { font-size: 23px; font-weight: 700; }
+  .tile .f { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .s { display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 650; color: var(--state); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--state); flex: none; }
+  .tile.bad .dot { animation: glow 1.6s ease-in-out infinite; }
+  .inc { padding: 22px 22px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .list { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 14px; min-height: 0; mask-image: linear-gradient(to bottom, #000 86%, transparent); }
+  .item { border-left: 4px solid var(--state); padding: 3px 0 3px 14px; }
+  .item .t { font-size: 18px; font-weight: 650; line-height: 1.28; }
+  .item .m { font-size: 13px; color: var(--muted); margin: 5px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px;
+    border-radius: 6px; background: color-mix(in srgb, var(--state) 22%, transparent); color: var(--state); }
+  .item .b { font-size: 14.5px; line-height: 1.45; color: #d6d3ca; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .item.past { opacity: .6; } .item.past .b { -webkit-line-clamp: 1; }
+  .quiet { color: var(--muted); font-size: 17px; line-height: 1.5; padding: 6px 2px; }
+  .divider { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+  /* ---------- News ---------- */
+  .p-news { grid-template-columns: 560px 1fr; }
+  .rel { padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  .latest { background: linear-gradient(135deg, color-mix(in srgb, var(--clay) 22%, var(--panel2)), var(--panel2) 70%);
+    border-radius: 16px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--clay) 35%, var(--line)); }
+  .latest .ver { display: flex; align-items: baseline; gap: 12px; }
+  .latest .ver b { font-size: 34px; font-weight: 800; color: var(--clay); font-variant-numeric: tabular-nums; }
+  .latest .ver span { color: var(--muted); font-size: 14px; }
+  .latest ul { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .latest li { font-size: 15px; line-height: 1.38; color: #e0ddd4; padding-left: 18px; position: relative;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .latest li::before { content: "✦"; position: absolute; left: 0; color: var(--clay); font-size: 12px; top: 2px; }
+  .older { display: flex; flex-direction: column; gap: 8px; }
+  .older div { display: flex; justify-content: space-between; padding: 12px 16px; border-radius: 12px; background: var(--panel2); font-size: 16px; }
+  .older div span:last-child { color: var(--muted); font-size: 14px; }
+  .nws { padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .nlist { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 12px; overflow: hidden; flex: 1; min-height: 0; }
+  .ncard { background: var(--panel2); border-radius: 16px; padding: 16px 18px; border-top: 3px solid var(--news); min-height: 0; }
+  .ncard:first-child { grid-column: 1 / -1; background: linear-gradient(135deg, color-mix(in srgb, var(--news) 20%, var(--panel2)), var(--panel2) 70%); }
+  .ncard:first-child .t { font-size: 24px; }
+  .ncard .m { font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; margin-bottom: 7px; }
+  .ncard .t { font-size: 17px; font-weight: 650; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ncard .b { font-size: 14.5px; color: #cfccc3; line-height: 1.45; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ncard:not(:first-child) .b { display: none; }
+
+  /* page entrance */
+  .page .rise { opacity: 0; transform: translateY(18px); }
+  .page.shown .rise { animation: rise .6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(var(--i, 0) * 70ms + 250ms); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  /* ================= Tab bar ================= */
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 10px 24px 16px; }
+  .tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 18px; font-weight: 650; overflow: hidden;
+    transition: background .3s, color .3s, border-color .3s; }
+  .tab svg { width: 26px; height: 26px; flex: none; }
+  .tab.on { color: var(--text); background: linear-gradient(color-mix(in srgb, var(--clay) 22%, var(--panel)), var(--panel));
+    border-color: color-mix(in srgb, var(--clay) 50%, var(--line)); }
+  .tab.on svg { color: var(--clay); }
+  .tab .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--clay); transform-origin: left; transform: scaleX(0); }
+  .tab.on .prog.run { animation: prog var(--dur) linear forwards; }
+  .tab .pin { position: absolute; right: 14px; top: 8px; font-size: 11px; color: var(--muted); display: none; }
+  .tab.on.pinned .pin { display: block; }
+  @keyframes prog { to { transform: scaleX(1); } }
+  .tab .badge { position: absolute; top: 50%; right: 18px; margin-top: -11px; height: 22px !important; min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; font-weight: 800;
+    background: var(--state); color: #141413; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+
+  /* ================= Touch + popups ================= */
+  .ripple { position: fixed; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+    border: 3px solid rgba(240,238,230,.7); pointer-events: none; z-index: 100; animation: ripple .45s ease-out forwards; }
+  @keyframes ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  .overlay { position: fixed; inset: 0; background: rgba(10,10,9,.72); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .overlay.open { display: flex; animation: fade .15s ease-out; }
+  .overlay.open .sheet { animation: sheetIn .35s cubic-bezier(.2,.9,.25,1); }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sheetIn { from { transform: translateY(40px) scale(.97); opacity: 0; } }
+  .sheet { width: 1000px; max-height: 700px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+    padding: 28px 32px; display: flex; flex-direction: column; position: relative; border-top: 8px solid var(--state); }
+  .sheet .close { position: absolute; right: 18px; top: 14px; width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--muted); background: var(--line); }
+  .sheet h3 { font-size: 30px; font-weight: 650; line-height: 1.2; padding-right: 70px; }
+  .sheet .meta { display: flex; gap: 10px; align-items: center; margin: 10px 0 18px; color: var(--muted); font-size: 15px; flex-wrap: wrap; }
+  .sheet .meta .pill { font-size: 13px; padding: 3px 9px; }
+  .sheet .scroll { overflow-y: auto; flex: 1; min-height: 0; padding-right: 8px; touch-action: pan-y; }
+  .sheet .desc { font-size: 17px; color: #d6d3ca; line-height: 1.5; margin-bottom: 16px; }
+  .sheet .section { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 18px 0 10px; }
+  .sheet ul.notes { list-style: none; } .sheet ul.notes li { font-size: 16px; line-height: 1.45; color: #d6d3ca; padding: 7px 0 7px 18px; position: relative; border-bottom: 1px solid var(--line); }
+  .sheet ul.notes li::before { content: "•"; position: absolute; left: 2px; color: var(--clay); }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 10px;
+    background: var(--bg); margin-bottom: 8px; font-size: 18px; }
+  .row .st { display: flex; align-items: center; gap: 9px; color: var(--state); font-weight: 600; font-size: 16px; }
+  .upd { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .upd:last-child { border-bottom: 0; }
+  .upd .us { font-weight: 700; font-size: 15px; text-transform: capitalize; }
+  .upd .ut { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .upd .ub { font-size: 16.5px; line-height: 1.5; color: #d6d3ca; white-space: pre-line; }
+  .sheet .hint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 14 12"><g fill="var(--clay)"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/>
+      <rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>
+      <g class="eyes" fill="#121211"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g></svg>
+    <div>Claude<small>board</small></div>
+  </div>
+  <div class="ticker tile-tap" id="ticker"></div>
+  <div class="clock"><div class="time" id="time"></div><div class="date" id="date"></div></div>
+</header>
+
+<main class="pages"><div class="track" id="track">
+  <!-- HOME -->
+  <section class="page p-home" data-page="home">
+    <div class="scene tile-tap" id="scene" data-mood="idle">
+      <div id="sky"></div>
+      <div class="orb-sky"></div>
+      <div class="wx" id="wx"></div>
+      <div class="wxcard" id="wxcard">
+        <div class="loc"><svg viewBox="0 0 12 15" fill="currentColor"><path d="M6 0a6 6 0 0 0-6 6c0 4.5 6 9 6 9s6-4.5 6-9a6 6 0 0 0-6-6zm0 8.2A2.2 2.2 0 1 1 6 3.8a2.2 2.2 0 0 1 0 4.4z"/></svg><span id="wx-loc">Weather</span></div>
+        <div class="tnow" id="wx-t">–°</div><div class="wdesc" id="wx-d">Checking the sky…</div><div class="wsub" id="wx-s"></div>
+      </div>
+      <div class="hud">
+        <div class="h"><div class="v" id="h-tokens">–</div><div class="k">tokens today</div></div>
+        <div class="h cost"><div class="v" id="h-cost">–</div><div class="k">API value</div></div>
+        <div class="h"><div class="v" id="h-msgs">–</div><div class="k">responses</div></div>
+      </div>
+      <div class="bubble" id="bubble">Waking up…</div>
+      <div class="ground"></div>
+      <div class="walker">
+        <div class="shadow"></div>
+        <svg class="umbrella" viewBox="0 0 14 10"><g fill="#5b8def"><rect x="5" y="0" width="4" height="1"/><rect x="3" y="1" width="8" height="1"/>
+          <rect x="1" y="2" width="12" height="1"/><rect x="0" y="3" width="14" height="1"/></g><g fill="#4673d0"><rect x="0" y="3" width="2" height="1"/><rect x="6" y="3" width="2" height="1"/><rect x="12" y="3" width="2" height="1"/></g>
+          <rect x="7" y="4" width="1" height="5" fill="#9a968c"/><rect x="6" y="9" width="1" height="1" fill="#9a968c"/></svg>
+        <div class="shiv"><svg class="critter" viewBox="0 0 14 12" aria-label="Claude">
+          <g fill="var(--clay)"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/></g>
+          <g class="legs-a" fill="var(--clay)"><rect x="3" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/></g>
+          <g class="legs-b" fill="var(--clay)"><rect x="5" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>
+          <g class="eyes" fill="#121211"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g>
+        </svg></div>
+        <span class="spark s1" style="left:136px;top:8px;--dx:24px">✦</span>
+        <span class="spark s2" style="left:8px;top:20px;--dx:-20px">✦</span>
+        <span class="spark s3" style="left:88px;top:-8px;--dx:8px">✦</span>
+        <span class="zzz z1" style="left:138px;top:6px">z</span><span class="zzz z2" style="left:144px;top:0">z</span><span class="zzz z3" style="left:150px;top:-6px">Z</span>
+        <span class="bang" style="left:72px;top:-50px">!</span>
+        <span class="heart" style="left:68px;top:-30px">♥</span>
+      </div>
+    </div>
+    <div class="cells">
+      <section class="panel cell tile-tap rise" id="lim-five_hour" data-limit="five_hour" style="--i:1"></section>
+      <section class="panel cell tile-tap rise" id="lim-seven_day" data-limit="seven_day" style="--i:2"></section>
+    </div>
+  </section>
+
+  <!-- USAGE -->
+  <section class="page p-usage" data-page="usage">
+    <section class="panel u-main tile-tap" data-usage="1">
+      <div class="head"><span class="label">Claude Code · today</span><span class="wk" id="wk"></span></div>
+      <div class="stats">
+        <div class="stat rise" style="--i:0"><div class="v" id="s-tokens">–</div><div class="k">tokens</div></div>
+        <div class="stat cost rise" style="--i:1"><div class="v" id="s-cost">–</div><div class="k">at API prices</div></div>
+        <div class="stat rise" style="--i:2"><div class="v" id="s-msgs">–</div><div class="k">responses</div></div>
+        <div class="stat rise" style="--i:3"><div class="v" id="s-sessions">–</div><div class="k">sessions</div></div>
+      </div>
+      <div class="chart" id="chart"></div>
+    </section>
+    <section class="panel u-side tile-tap rise" data-usage="1" style="--i:4">
+      <span class="label">Today by hour</span>
+      <div class="hours" id="hours"></div>
+      <div class="hours-l"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <span class="label" style="margin-top: 14px">Models · last 7 days</span>
+      <div class="models" id="models"></div>
+    </section>
+  </section>
+
+  <!-- STATUS -->
+  <section class="page p-status" data-page="status">
+    <div class="s-left">
+      <section class="panel hero tile-tap" id="hero" style="--state: var(--muted)">
+        <div class="big-orb"><span></span><span></span><span></span><i></i>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" id="hero-ic"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <div><h2 id="overall">Checking status…</h2><p id="checked">status.claude.com</p></div>
+      </section>
+      <div class="svc" id="svc"></div>
+    </div>
+    <section class="panel inc rise" style="--i:3">
+      <span class="label">Incidents</span>
+      <div class="list" id="incs"></div>
+    </section>
+  </section>
+
+  <!-- NEWS -->
+  <section class="page p-news" data-page="news">
+    <section class="panel rel rise" style="--i:0">
+      <span class="label">Claude Code releases</span>
+      <div id="rel"></div>
+    </section>
+    <section class="panel nws rise" style="--i:1">
+      <span class="label">Anthropic news</span>
+      <div class="nlist" id="nlist"></div>
+    </section>
+  </section>
+</div></main>
+
+<nav class="tabbar" id="tabbar">
+  <div class="tab" data-tab="home"><svg viewBox="0 0 14 12" fill="currentColor"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/><rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/><rect x="4" y="3" width="1" height="2" fill="#121211"/><rect x="9" y="3" width="1" height="2" fill="#121211"/></svg>Home<span class="pin">pinned</span><span class="prog"></span></div>
+  <div class="tab" data-tab="usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M10 20V5M15 20v-9M20 20V8"/></svg>Usage<span class="pin">pinned</span><span class="prog"></span></div>
+  <div class="tab" data-tab="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>Status<span class="pin">pinned</span><span class="prog"></span></div>
+  <div class="tab" data-tab="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg>News<span class="pin">pinned</span><span class="prog"></span></div>
+</nav>
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const STATUS_API = "https://status.claude.com/api/v2/";
+const STATE = {
+  operational:          { c: "--ok",       t: "Operational", rank: 0 },
+  under_maintenance:    { c: "--maint",    t: "Maintenance", rank: 1 },
+  degraded_performance: { c: "--minor",    t: "Degraded", rank: 2 },
+  partial_outage:       { c: "--major",    t: "Partial outage", rank: 3 },
+  major_outage:         { c: "--critical", t: "Major outage", rank: 4 },
+};
+const IMPACT = { none: "--ok", minor: "--minor", major: "--major", critical: "--critical", maintenance: "--maint" };
+const CHIP = { "claude.ai": "claude.ai", "Claude Console (platform.claude.com)": "Console", "Claude API (api.anthropic.com)": "API",
+  "Claude Code": "Claude Code", "Claude Cowork": "Cowork", "Claude for Government": "Government", "Claude on Cloud Platforms": "Cloud" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const data = { summary: null, incidents: new Map(), usage: null, news: null, weather: null };
+let statusOk = 0;
+
+// ---------- formatting ----------
+function ago(t) {
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60);
+  if (h < 48) return h + " h ago";
+  return Math.round(h / 24) + " days ago";
+}
+function until(sec) {
+  const m = Math.max(0, Math.round((sec * 1000 - Date.now()) / 60000));
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${m % 60}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}
+function tok(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + "M";
+  if (n >= 1e3) return Math.round(n / 1e3) + "k";
+  return String(Math.round(n));
+}
+const usd = n => "$" + (n >= 100 ? Math.round(n) : n.toFixed(2));
+const int = v => Math.round(v).toLocaleString("en-GB");
+const fmtTime = t => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const stateInfo = st => STATE[st] || { c: "--muted", t: String(st).replace(/_/g, " ") };
+
+function countTo(el, to, fmt, from) {
+  from = from ?? Number(el.dataset.v || 0);
+  el.dataset.v = to;
+  if (from === to) { el.innerHTML = fmt(to); return; }
+  const start = performance.now(), dur = 1100;
+  const stepf = now => {
+    const p = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.innerHTML = fmt(from + (to - from) * e);
+    if (p < 1) requestAnimationFrame(stepf);
+  };
+  requestAnimationFrame(stepf);
+  clearTimeout(el._done); el._done = setTimeout(() => { el.innerHTML = fmt(to); }, dur + 150);
+}
+
+// ---------- clock + sky ----------
+function tick() {
+  const d = new Date();
+  $("time").textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("date").textContent = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const wc = data.weather?.current;
+  $("scene").classList.toggle("day", wc ? wc.is_day === 1 : d.getHours() >= 8 && d.getHours() < 17);
+  if (statusOk) $("checked").textContent = "status.claude.com · checked " + ago(statusOk);
+  renderLimits(); updateMood();
+}
+function buildSky(clouds) {
+  let html = "";
+  for (let i = 0; i < 46; i++)
+    html += `<span class="star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 62).toFixed(1)}%;--t:${(2 + Math.random() * 4).toFixed(1)}s;--d:-${(Math.random() * 5).toFixed(1)}s"></span>`;
+  for (let i = 0; i < clouds; i++)
+    html += `<span class="cloud" style="top:${110 + (i * 53) % 260}px;width:${90 + (i * 37) % 120}px;animation-duration:${60 + (i * 23) % 70}s;animation-delay:-${(i * 17) % 60}s"></span>`;
+  $("sky").innerHTML = html;
+}
+buildSky(3);
+
+// ---------- status ----------
+function worstOf(c) {
+  const kids = data.summary.components.filter(k => k.group_id === c.id);
+  return kids.reduce((a, k) => (STATE[k.status]?.rank ?? 0) > (STATE[a]?.rank ?? 0) ? k.status : a, c.status);
+}
+const activeIncidents = () => data.summary ? [...data.summary.incidents, ...data.summary.scheduled_maintenances] : [];
+function renderStatus() {
+  const s = data.summary, ind = s.status.indicator;
+  const hero = $("hero");
+  hero.style.setProperty("--state", `var(${IMPACT[ind] || "--muted"})`);
+  $("overall").textContent = s.status.description;
+  $("hero-ic").innerHTML = ind === "none" ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 6v8M12 18.5v.01"/>';
+  $("svc").innerHTML = s.components.filter(c => !c.group_id).map((c, n) => {
+    const st = c.group ? worstOf(c) : c.status, info = stateInfo(st);
+    return `<div class="tile tile-tap rise${st !== "operational" ? " bad" : ""}" data-comp="${esc(c.id)}" style="--state: var(${info.c}); --i:${n}">
+      <div><div class="n">${esc(CHIP[c.name] || c.name)}</div><div class="f">${esc(c.name)}</div></div>
+      <div class="s"><span class="dot"></span>${esc(info.t)}</div></div>`;
+  }).join("");
+  const active = activeIncidents(), tab = document.querySelector('.tab[data-tab="status"]');
+  tab.querySelector(".badge")?.remove();
+  if (active.length) tab.insertAdjacentHTML("beforeend",
+    `<span class="badge" style="--state: var(${IMPACT[active[0].impact] || "--minor"})">${active.length}</span>`);
+  renderIncidents();
+}
+function incItem(i, past) {
+  const u = i.incident_updates?.[0];
+  const color = IMPACT[i.impact] || "--muted";
+  const when = past ? `Resolved ${ago(i.resolved_at || i.updated_at)}` : `Started ${ago(i.started_at || i.created_at)} · updated ${ago(i.updated_at)}`;
+  return `<div class="item tile-tap${past ? " past" : ""}" data-inc="${esc(i.id)}" style="--state: var(${past ? "--muted" : color})">
+    <div class="t">${esc(i.name)}</div>
+    <div class="m"><span class="pill">${esc(i.status.replace(/_/g, " "))}</span>${when}</div>
+    ${u ? `<div class="b">${esc(u.body)}</div>` : ""}</div>`;
+}
+function renderIncidents() {
+  const active = activeIncidents(), ids = new Set(active.map(i => i.id)), weekAgo = Date.now() - 7 * 864e5;
+  const past = [...data.incidents.values()].filter(i => !ids.has(i.id) && i.resolved_at && new Date(i.resolved_at) > weekAgo)
+    .sort((a, b) => new Date(b.resolved_at) - new Date(a.resolved_at)).slice(0, 6);
+  let html = active.map(i => incItem(i, false)).join("") || `<div class="quiet">No active incidents. Everything's running. 🎉</div>`;
+  if (past.length) html += `<div class="divider">Past 7 days</div>` + past.map(i => incItem(i, true)).join("");
+  $("incs").innerHTML = html;
+}
+async function pollStatus() {
+  try {
+    const [summary, recent] = await Promise.all([
+      fetch(STATUS_API + "summary.json", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+      fetch(STATUS_API + "incidents.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    data.summary = summary;
+    data.incidents = new Map([...(recent?.incidents || []), ...summary.incidents, ...summary.scheduled_maintenances].map(i => [i.id, i]));
+    statusOk = Date.now();
+    renderStatus(); buildTicker();
+  } catch (e) {
+    console.warn("status poll failed", e);
+    if (!statusOk) setTimeout(pollStatus, 5000);
+  }
+}
+
+// ---------- plan limits (battery cells) ----------
+const LIMIT_NAMES = { five_hour: "Current session · 5 hours", seven_day: "This week · 7 days" };
+function limitLeft(key) {
+  const w = data.usage?.plan?.rate_limits?.[key];
+  if (!w) return { w, left: null, reset: false };
+  const reset = w.resets_at * 1000 <= Date.now();
+  return { w, reset, left: reset ? 100 : Math.max(0, 100 - w.used_percentage) };
+}
+const leftColor = left => left == null ? "--muted" : left > 50 ? "--ok" : left > 20 ? "--minor" : "--critical";
+function renderLimits(replay) {
+  for (const key of ["five_hour", "seven_day"]) {
+    const el = $("lim-" + key);
+    const { w, left, reset } = limitLeft(key);
+    el.style.setProperty("--state", `var(${leftColor(left)})`);
+    el.classList.toggle("empty", left == null);
+    el.classList.toggle("low", left != null && left <= 20);
+    if (!el.dataset.built) {
+      el.innerHTML = `<div class="row1"><span class="label">${LIMIT_NAMES[key]}</span><span class="asof"></span></div>
+        <div class="batt">${Array.from({ length: 10 }, (_, i) => `<i style="--sd:${i * 0.08}s"></i>`).join("")}</div>
+        <div class="row2"><div class="pct">–</div><div class="reset"></div></div>`;
+      el.dataset.built = 1;
+    }
+    const segs = [...el.querySelectorAll(".batt i")];
+    const lit = left == null ? 0 : Math.max(left > 0 ? 1 : 0, Math.round(left / 10));
+    if (replay) segs.forEach(s => { s.style.transitionDelay = "0s"; s.classList.remove("on"); });
+    segs.forEach((s, i) => {
+      const on = i < lit;
+      if (s.classList.contains("on") !== on) {
+        s.style.transitionDelay = (replay ? 350 : 0) + i * 90 + "ms";
+        if (replay) setTimeout(() => s.classList.toggle("on", on), 20); else s.classList.toggle("on", on);
+      }
+    });
+    const pctEl = el.querySelector(".pct");
+    if (left == null) {
+      pctEl.innerHTML = "No data yet"; pctEl.dataset.v = 0;
+      el.querySelector(".reset").innerHTML = "Use Claude Code<br>on your Mac";
+      el.querySelector(".asof").textContent = "";
+      continue;
+    }
+    const target = Math.round(left);
+    if (replay || Number(pctEl.dataset.v) !== target || !pctEl.dataset.v || pctEl.textContent.startsWith("No"))
+      countTo(pctEl, target, v => `${Math.round(v)}%<small>left</small>`, replay ? 0 : undefined);
+    el.querySelector(".reset").innerHTML = reset ? "<b>Reset!</b><br>Full allowance"
+      : `Resets in <b>${until(w.resets_at)}</b><br>${new Date(w.resets_at * 1000).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
+    el.querySelector(".asof").textContent = ago(data.usage.plan.captured_at * 1000);
+  }
+}
+// ---------- Claude Code usage ----------
+function renderUsage(replay) {
+  const u = data.usage; if (!u) return;
+  const z = replay ? 0 : undefined;
+  countTo($("s-tokens"), u.today.total, tok, z);
+  countTo($("s-cost"), u.today.cost, usd, z);
+  countTo($("s-msgs"), u.today.messages, int, z);
+  countTo($("s-sessions"), u.today.sessions, int, z);
+  countTo($("h-tokens"), u.today.total, tok);
+  countTo($("h-cost"), u.today.cost, usd);
+  countTo($("h-msgs"), u.today.messages, int);
+  const stale = Date.now() / 1000 - u.generated_at > 600;
+  $("wk").innerHTML = stale ? `<span class="stale">⚠ Mac offline · updated ${ago(u.generated_at * 1000)}</span>`
+    : `7 days: <b>${tok(u.week.total)}</b> tokens · <b>${usd(u.week.cost)}</b>`;
+  // 7-day chart
+  const max = Math.max(...u.days.map(d => d.total), 1);
+  const todayIso = u.days[u.days.length - 1].date;
+  if (!$("chart").children.length)
+    $("chart").innerHTML = u.days.map(() => `<div class="bar"><div class="area"><div class="col"><div class="c"></div></div></div><div class="d"></div></div>`).join("");
+  [...$("chart").children].forEach((bar, i) => {
+    const d = u.days[i]; if (!d) return;
+    const [y, m, dd] = d.date.split("-").map(Number);
+    bar.classList.toggle("today", d.date === todayIso);
+    bar.querySelector(".c").textContent = d.total ? tok(d.total) : "";
+    bar.querySelector(".d").textContent = d.date === todayIso ? "Today" : new Date(y, m - 1, dd).toLocaleDateString("en-GB", { weekday: "short" });
+    const col = bar.querySelector(".col");
+    col.style.transitionDelay = replay ? 300 + i * 70 + "ms" : "0ms";
+    if (replay) col.style.height = "0";
+    setTimeout(() => col.style.height = `${(d.total / max) * 100}%`, replay ? 30 : 0);
+  });
+  // hourly
+  const hmax = Math.max(...u.hourly_today, 1), nowH = new Date().getHours();
+  if (!$("hours").children.length) $("hours").innerHTML = "<div></div>".repeat(24);
+  [...$("hours").children].forEach((b, h) => {
+    b.classList.toggle("now", h === nowH);
+    b.style.transitionDelay = replay ? 300 + h * 25 + "ms" : "0ms";
+    if (replay) b.style.height = "0";
+    setTimeout(() => b.style.height = `${(u.hourly_today[h] / hmax) * 100}%`, replay ? 30 : 0);
+  });
+  // models
+  const ms = (u.week.models || []).slice(0, 4), mmax = Math.max(...ms.map(m => m.tokens), 1);
+  $("models").innerHTML = ms.map(m => `<div class="model"><div class="mt"><span>${esc(m.model)}</span><span>${tok(m.tokens)} · ${usd(m.cost)}</span></div>
+    <div class="mb"><i data-w="${(m.tokens / mmax) * 100}"></i></div></div>`).join("") || '<div class="quiet">No usage yet.</div>';
+  setTimeout(() => $("models").querySelectorAll("i").forEach(i => i.style.width = i.dataset.w + "%"), 400);
+}
+async function pollUsage() {
+  try {
+    const r = await fetch("data/usage.json", { cache: "no-store" });
+    if (!r.ok) return;
+    data.usage = await r.json();
+    renderUsage(); renderLimits(); updateMood(); buildTicker();
+  } catch (e) { console.warn("usage poll failed", e); }
+}
+
+// ---------- weather ----------
+function wxInfo(code) {
+  const c = Number(code);
+  if (c === 0) return { k: "clear", t: "Clear" };
+  if (c === 1) return { k: "clear", t: "Mostly clear" };
+  if (c === 2) return { k: "partly", t: "Partly cloudy" };
+  if (c === 3) return { k: "cloudy", t: "Overcast" };
+  if (c === 45 || c === 48) return { k: "fog", t: "Foggy" };
+  if (c >= 51 && c <= 57) return { k: "rain", n: 40, t: c >= 56 ? "Freezing drizzle" : "Drizzle" };
+  if (c >= 61 && c <= 67) return { k: "rain", n: c === 65 || c === 67 ? 130 : c === 63 ? 90 : 60, t: c >= 66 ? "Freezing rain" : c === 65 ? "Heavy rain" : c === 61 ? "Light rain" : "Rain" };
+  if (c >= 71 && c <= 77) return { k: "snow", n: c === 75 ? 110 : 60, t: c === 75 ? "Heavy snow" : c === 71 ? "Light snow" : "Snow" };
+  if (c >= 80 && c <= 82) return { k: "rain", n: c === 80 ? 60 : 120, t: c === 82 ? "Heavy showers" : "Showers" };
+  if (c === 85 || c === 86) return { k: "snow", n: c === 86 ? 110 : 60, t: "Snow showers" };
+  if (c >= 95) return { k: "storm", n: 130, t: c === 95 ? "Thunderstorm" : "Thunderstorm, hail" };
+  return { k: "cloudy", t: "Cloudy" };
+}
+let wxKey = "";
+function renderWeather() {
+  const w = data.weather, cur = w?.current; if (!cur) return;
+  const forced = new URLSearchParams(location.search).get("wx");
+  const info = wxInfo(forced ?? cur.weather_code), scene = $("scene");
+  const temp = Math.round(cur.temperature_2m);
+  for (const k of ["clear", "partly", "cloudy", "fog", "rain", "snow", "storm"]) scene.classList.toggle("wx-" + k, info.k === k);
+  scene.classList.toggle("grey", ["cloudy", "fog", "rain", "snow", "storm"].includes(info.k));
+  scene.classList.toggle("wet", info.k === "rain" || info.k === "storm");
+  scene.classList.toggle("cold", temp <= 1 || info.k === "snow");
+  $("wx-loc").textContent = w.location?.name || "";
+  $("wx-t").textContent = temp + "°";
+  $("wx-d").textContent = info.t;
+  const dl = w.daily || {};
+  $("wx-s").textContent = dl.temperature_2m_max != null ? `High ${Math.round(dl.temperature_2m_max)}° · Low ${Math.round(dl.temperature_2m_min)}° · Wind ${Math.round(cur.wind_speed_10m)} km/h` : "";
+  const key = info.k + (info.n || "");
+  if (key === wxKey) return;
+  wxKey = key;
+  buildSky({ clear: 1, partly: 4, cloudy: 7, fog: 3, rain: 7, snow: 6, storm: 8 }[info.k]);
+  const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+  let fx = "";
+  if (info.k === "rain" || info.k === "storm")
+    for (let i = 0; i < info.n; i++) fx += `<span class="drop" style="left:${rnd(-2, 115)}%;--t:${rnd(.55, .9)}s;--d:-${rnd(0, 1)}s"></span>`;
+  if (info.k === "snow")
+    for (let i = 0; i < info.n; i++) fx += `<span class="flake" style="left:${rnd(-2, 102)}%;--t:${rnd(7, 13)}s;--d:-${rnd(0, 13)}s;opacity:${rnd(.4, .95)}"></span>`;
+  if (info.k === "fog")
+    for (let i = 0; i < 4; i++) fx += `<span class="fogband" style="top:${120 + i * 110}px;animation-duration:${22 + i * 9}s;animation-delay:-${i * 7}s"></span>`;
+  if (info.k === "storm") fx += `<span class="flash"></span>`;
+  $("wx").innerHTML = fx;
+}
+const wxLine = () => {
+  const w = data.weather, cur = w?.current; if (!cur) return "";
+  const forced = new URLSearchParams(location.search).get("wx");
+  return `${Math.round(cur.temperature_2m)}° and ${wxInfo(forced ?? cur.weather_code).t.toLowerCase()} in ${esc(w.location?.name || "")}`;
+};
+async function pollWeather() {
+  try {
+    const r = await fetch("api/weather", { cache: "no-store" });
+    if (r.ok) { const w = await r.json(); if (w.current) { data.weather = w; renderWeather(); updateMood(); buildTicker(); tick(); } }
+  } catch (e) { console.warn("weather poll failed", e); }
+}
+
+// ---------- mascot ----------
+let lastMood = "";
+function updateMood() {
+  const u = data.usage, s = data.summary, scene = $("scene");
+  const now = Date.now(), hour = new Date().getHours();
+  const idleMin = u?.last_activity ? (now / 1000 - u.last_activity) / 60 : Infinity;
+  const lows = ["five_hour", "seven_day"].map(k => [k, limitLeft(k)]).filter(([, l]) => l.left != null && !l.reset && l.left <= 10);
+  const bad = s && ["major", "critical"].includes(s.status.indicator);
+  let mood, text;
+  if (bad) { mood = "worried"; text = `Uh oh. <b>${esc(s.status.description)}</b><span class="sub">Check the Status tab for details.</span>`; }
+  else if (lows.length) {
+    const [k, l] = lows[0];
+    mood = "worried"; text = `Only <b>${Math.round(l.left)}%</b> of ${k === "five_hour" ? "this session" : "this week"} left!<span class="sub">Resets in ${until(l.w.resets_at)}</span>`;
+  }
+  else if (u && (u.active_sessions > 0 || idleMin < 5)) {
+    mood = "working"; text = `Working away… <b>${tok(u.today.total)}</b> tokens today<span class="sub">${u.active_sessions || 1} active session${u.active_sessions > 1 ? "s" : ""}${u.last_model ? " · " + esc(u.last_model) : ""}</span>`;
+  }
+  else if (idleMin > 60 || hour >= 23 || hour < 7) {
+    mood = "sleep"; text = `Zzz…<span class="sub">${u?.last_activity ? "Last coding " + ago(u.last_activity * 1000) : "Nothing to do yet"}</span>`;
+  }
+  else {
+    mood = "idle"; text = s && s.status.indicator !== "none" ? `Mostly fine out there.<span class="sub">${esc(s.status.description)}</span>`
+      : `All quiet. <b>${u ? usd(u.today.cost) : "–"}</b> of Claude today.<span class="sub">${wxLine() || "Ready when you are."}</span>`;
+  }
+  scene.dataset.mood = mood;
+  if (text !== lastMood) {
+    const b = $("bubble"); b.innerHTML = text; lastMood = text;
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+  }
+}
+
+// ---------- news ----------
+function renderNews() {
+  const rs = data.news?.releases || [];
+  if (rs.length) {
+    const r = rs[0];
+    $("rel").innerHTML = `<div class="latest tile-tap" data-rel="0">
+        <div class="ver"><b>v${esc(r.version)}</b><span>${r.date ? ago(r.date) : ""} · ${r.notes.length} change${r.notes.length === 1 ? "" : "s"}</span></div>
+        <ul>${r.notes.slice(0, 6).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div class="older" style="margin-top: 12px">${rs.slice(1, 4).map((o, n) => `<div class="tile-tap" data-rel="${n + 1}"><span>v${esc(o.version)}</span>
+        <span>${o.date ? ago(o.date) : ""} · ${o.notes.length} change${o.notes.length === 1 ? "" : "s"}</span></div>`).join("")}</div>`;
+  } else $("rel").innerHTML = `<div class="quiet">Fetching releases…</div>`;
+  const ns = data.news?.news || [];
+  $("nlist").innerHTML = ns.slice(0, 7).map((x, n) => `<div class="ncard tile-tap" data-news="${n}">
+      <div class="m">${x.category ? `<span class="pill" style="--state: var(--news)">${esc(x.category)}</span>` : ""}${x.date ? new Date(x.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}</div>
+      <div class="t">${esc(x.title)}</div>${x.summary ? `<div class="b">${esc(x.summary)}</div>` : ""}</div>`).join("")
+    || `<div class="quiet">Fetching Anthropic news…</div>`;
+}
+async function pollNews() {
+  try {
+    const r = await fetch("api/news", { cache: "no-store" });
+    if (r.ok) { data.news = await r.json(); renderNews(); buildTicker(); }
+  } catch (e) { console.warn("news poll failed", e); }
+}
+
+// ---------- ticker ----------
+const TICK_MS = 7000;
+let ticks = [], tickI = -1, tickTimer;
+function buildTicker() {
+  const t = [];
+  if (data.summary) {
+    const s = data.summary, active = activeIncidents();
+    if (!active.length) t.push({ tag: "Status", c: IMPACT[s.status.indicator] || "--ok", h: `<b>${esc(s.status.description)}</b> · status.claude.com`, go: "status" });
+    for (const i of active)
+      t.push({ tag: i.impact === "maintenance" ? "Maintenance" : "Incident", c: IMPACT[i.impact] || "--minor",
+        h: `<b>${esc(i.name)}</b> · ${esc(i.status.replace(/_/g, " "))} · updated ${ago(i.updated_at)}`, inc: i.id });
+  } else t.push({ tag: "Status", c: "--muted", h: "Checking status.claude.com…", go: "status", ph: 1 });
+  for (const key of ["five_hour", "seven_day"]) {
+    const { w, left, reset } = limitLeft(key);
+    if (left == null) continue;
+    t.push({ tag: "Limits", c: leftColor(left), go: "home",
+      h: `${key === "five_hour" ? "5-hour session" : "This week"}: <b>${Math.round(left)}% left</b>${reset ? " · just reset" : ` · resets in ${until(w.resets_at)}`}` });
+  }
+  const u = data.usage;
+  if (u) {
+    const stale = Date.now() / 1000 - u.generated_at > 600;
+    t.push({ tag: "Today", c: stale ? "--minor" : "--clay", go: "usage",
+      h: stale ? `Mac offline · usage last updated ${ago(u.generated_at * 1000)}`
+        : `<b>${tok(u.today.total)}</b> tokens · <b>${usd(u.today.cost)}</b> at API prices · ${int(u.today.messages)} responses` });
+  }
+  if (data.weather?.current) {
+    const dl = data.weather.daily || {};
+    t.push({ tag: "Weather", c: "--maint", go: "home", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${Math.round(dl.temperature_2m_max)}°, low ${Math.round(dl.temperature_2m_min)}°` : ""}` });
+  }
+  const r = data.news?.releases?.[0];
+  if (r) t.push({ tag: "Claude Code", c: "--clay", rel: 0, h: `<b>v${esc(r.version)}</b> ${r.date ? ago(r.date) : ""} · ${esc(r.notes[0] || "")}` });
+  (data.news?.news || []).slice(0, 3).forEach((x, n) => t.push({ tag: "News", c: "--news", news: n, h: esc(x.title) }));
+  const placeholder = ticks[tickI]?.ph;
+  ticks = t;
+  if (tickI < 0 || placeholder) { tickI = -1; nextTick(); }
+}
+function nextTick() {
+  if (!ticks.length) return;
+  tickI = (tickI + 1) % ticks.length;
+  const it = ticks[tickI], box = $("ticker");
+  box.querySelectorAll(".tk").forEach(o => { o.classList.remove("in"); o.classList.add("out"); setTimeout(() => o.remove(), 500); });
+  box.querySelector(".tk-prog")?.remove();
+  box.insertAdjacentHTML("beforeend", `<div class="tk in" style="--state: var(${it.c})"><span class="tag"><i></i>${esc(it.tag)}</span><span class="tx">${it.h}</span></div>
+    <div class="tk-prog" style="--state: var(${it.c}); --dur: ${TICK_MS}ms"></div>`);
+  clearTimeout(tickTimer); tickTimer = setTimeout(nextTick, TICK_MS);
+}
+
+// ---------- pages ----------
+const PAGES = ["home", "usage", "status", "news"];
+const PAGE_MS = { home: 40000, usage: 20000, status: 20000, news: 25000 };
+const PIN_MS = 120000;
+let page = null, pageTimer;
+function goPage(p, user) {
+  const changed = p !== page;
+  page = p;
+  const idx = PAGES.indexOf(p);
+  const track = $("track");
+  if (!track.dataset.ready) { track.style.transition = "none"; track.dataset.ready = 1; requestAnimationFrame(() => requestAnimationFrame(() => track.style.transition = "")); }
+  track.style.transform = `translateX(${-idx * 1280}px)`;
+  const dur = user ? PIN_MS : PAGE_MS[p];
+  document.querySelectorAll(".tab").forEach(el => {
+    const on = el.dataset.tab === p;
+    el.classList.toggle("on", on); el.classList.toggle("pinned", on && !!user);
+    const pr = el.querySelector(".prog"); pr.classList.remove("run"); void pr.offsetWidth;
+    if (on) { el.style.setProperty("--dur", dur + "ms"); pr.classList.add("run"); }
+  });
+  if (changed) {
+    document.querySelectorAll(".page").forEach(pg => pg.classList.remove("shown"));
+    const pg = document.querySelector(`.page[data-page="${p}"]`); void pg.offsetWidth; pg.classList.add("shown");
+    if (p === "home") renderLimits(true);
+    if (p === "usage") renderUsage(true);
+  }
+  clearTimeout(pageTimer);
+  pageTimer = setTimeout(() => goPage(PAGES[(idx + 1) % PAGES.length]), dur);
+}
+
+// ---------- popups ----------
+let closeTimer;
+function openSheet(color, html) {
+  const sheet = $("sheet");
+  sheet.style.setProperty("--state", `var(${color})`);
+  sheet.innerHTML = `<div class="close" data-close>×</div>${html}<div class="hint">Tap outside or × to close · closes itself after 2 minutes</div>`;
+  $("overlay").classList.add("open");
+  clearTimeout(closeTimer); closeTimer = setTimeout(closeSheet, 120_000);
+}
+function closeSheet() { $("overlay").classList.remove("open"); clearTimeout(closeTimer); }
+function showComponent(id) {
+  const s = data.summary; if (!s) return;
+  const c = s.components.find(x => x.id === id); if (!c) return;
+  const kids = s.components.filter(k => k.group_id === c.id);
+  const info = stateInfo(kids.length ? worstOf(c) : c.status);
+  const ids = new Set([c.id, ...kids.map(k => k.id)]);
+  const related = [...data.incidents.values()].filter(i => (i.components || []).some(x => ids.has(x.id)))
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 5);
+  let html = `<h3>${esc(c.name)}</h3>
+    <div class="meta"><span class="pill" style="--state: var(${info.c})">${esc(info.t)}</span>Status since ${esc(fmtTime(c.updated_at))}</div><div class="scroll">`;
+  if (c.description) html += `<div class="desc">${esc(c.description)}</div>`;
+  if (kids.length) html += `<div class="section">Providers</div>` + kids.map(k => { const ki = stateInfo(k.status);
+    return `<div class="row" style="--state: var(${ki.c})"><span>${esc(k.name)}</span><span class="st"><span class="dot"></span>${esc(ki.t)}</span></div>`; }).join("");
+  html += `<div class="section">Recent incidents</div>` + (related.length ? related.map(i => `<div class="row" data-inc="${esc(i.id)}"
+      style="--state: var(${i.resolved_at ? "--muted" : (IMPACT[i.impact] || "--muted")})"><span>${esc(i.name)}</span>
+      <span class="st">${esc(i.resolved_at ? "Resolved " + ago(i.resolved_at) : i.status.replace(/_/g, " "))}</span></div>`).join("")
+    : `<div class="desc">No recent incidents for this service.</div>`);
+  openSheet(info.c, html + `</div>`);
+}
+function showIncident(id) {
+  const i = data.incidents.get(id); if (!i) return;
+  const color = i.resolved_at ? "--muted" : (IMPACT[i.impact] || "--muted");
+  const comps = (i.components || []).map(c => c.name).join(", ");
+  let html = `<h3>${esc(i.name)}</h3>
+    <div class="meta"><span class="pill" style="--state: var(${color})">${esc(i.status.replace(/_/g, " "))}</span>
+      ${i.impact && i.impact !== "none" ? `<span class="pill" style="--state: var(${IMPACT[i.impact] || "--muted"})">${esc(i.impact)} impact</span>` : ""}
+      Started ${esc(fmtTime(i.started_at || i.created_at))}${i.resolved_at ? ` · resolved ${esc(fmtTime(i.resolved_at))}` : ""}</div><div class="scroll">`;
+  if (comps) html += `<div class="desc">Affects: ${esc(comps)}</div>`;
+  html += (i.incident_updates || []).map(u => `<div class="upd"><div><div class="us">${esc(u.status.replace(/_/g, " "))}</div>
+      <div class="ut">${esc(fmtTime(u.display_at || u.created_at))}</div></div><div class="ub">${esc(u.body)}</div></div>`).join("");
+  openSheet(color, html + `</div>`);
+}
+function showRelease(n) {
+  const r = data.news?.releases?.[n]; if (!r) return;
+  openSheet("--clay", `<h3>Claude Code ${esc(r.version)}</h3><div class="meta">${r.date ? esc(fmtTime(r.date)) : ""} · ${r.notes.length} changes</div>
+    <div class="scroll"><ul class="notes">${r.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`);
+}
+function showNews(n) {
+  const x = data.news?.news?.[n]; if (!x) return;
+  openSheet("--news", `<h3>${esc(x.title)}</h3><div class="meta">${x.category ? `<span class="pill" style="--state: var(--news)">${esc(x.category)}</span>` : ""}
+    ${x.date ? new Date(x.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""}</div>
+    <div class="scroll"><div class="desc">${esc(x.summary || "No summary available.")}</div>
+    <div class="desc" style="color: var(--muted); font-size: 15px">Read the full article at ${esc(x.url.replace("https://", ""))}</div></div>`);
+}
+function showUsage() {
+  const u = data.usage; if (!u) return;
+  const models = list => list.map(m => `<div class="row"><span>${esc(m.model)}</span><span>${tok(m.tokens)} · ${usd(m.cost)}</span></div>`).join("");
+  openSheet("--clay", `<h3>Claude Code usage</h3><div class="meta">From your Mac's Claude Code logs · updated ${ago(u.generated_at * 1000)}</div>
+    <div class="scroll">
+      <div class="section">Today by model</div>${models(u.today.models) || '<div class="desc">Nothing yet today.</div>'}
+      <div class="section">Token mix today</div>
+      <div class="row"><span>Input</span><span>${tok(u.today.input)}</span></div>
+      <div class="row"><span>Output</span><span>${tok(u.today.output)}</span></div>
+      <div class="row"><span>Cache writes</span><span>${tok(u.today.cache_write)}</span></div>
+      <div class="row"><span>Cache reads</span><span>${tok(u.today.cache_read)}</span></div>
+      <div class="section">Last 7 days</div>
+      <div class="row"><span>Tokens</span><span>${tok(u.week.total)}</span></div>
+      <div class="row"><span>Responses · sessions</span><span>${int(u.week.messages)} · ${int(u.week.sessions)}</span></div>
+      <div class="desc" style="color: var(--muted); font-size: 14px; margin-top: 12px">Cost is what this usage would cost at API list prices. On a Claude plan you pay your subscription instead.</div>
+    </div>`);
+}
+function showLimit(key) {
+  const w = data.usage?.plan?.rate_limits?.[key];
+  const body = w ? `<div class="desc">${Math.round(w.used_percentage)}% used, resets ${esc(fmtTime(w.resets_at * 1000))} (in ${until(w.resets_at)}).</div>` : "";
+  openSheet("--clay", `<h3>${LIMIT_NAMES[key]}</h3><div class="meta">Claude plan usage limit</div><div class="scroll">${body}
+    <div class="desc">Claude Code on your Mac reports these numbers after each response, through its status line. If you haven't used Claude Code recently they can be out of date; the time in the corner of each box shows how old they are.</div></div>`);
+}
+function actOn(it) {
+  if (!it) return;
+  if (it.inc) return showIncident(it.inc);
+  if (it.rel != null) return showRelease(it.rel);
+  if (it.news != null) return showNews(it.news);
+  if (it.go) return goPage(it.go, true);
+}
+
+// ---------- touch ----------
+let downX = null, downY = null, swiped = false;
+document.addEventListener("pointerdown", e => {
+  downX = e.clientX; downY = e.clientY; swiped = false;
+  const r = document.createElement("div");
+  r.className = "ripple"; r.style.left = e.clientX + "px"; r.style.top = e.clientY + "px";
+  document.body.appendChild(r); setTimeout(() => r.remove(), 500);
+});
+document.addEventListener("pointerup", e => {
+  if (downX == null || $("overlay").classList.contains("open")) return;
+  const dx = e.clientX - downX, dy = e.clientY - downY;
+  downX = null;
+  if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    swiped = true;
+    const i = PAGES.indexOf(page);
+    goPage(PAGES[(i + (dx < 0 ? 1 : PAGES.length - 1)) % PAGES.length], true);
+  }
+});
+document.addEventListener("click", e => {
+  if (swiped) { swiped = false; return; }
+  const t = e.target;
+  if ($("overlay").classList.contains("open")) {
+    const inc = t.closest("#sheet [data-inc]"); if (inc) return showIncident(inc.dataset.inc);
+    const comp = t.closest("#sheet [data-comp]"); if (comp) return showComponent(comp.dataset.comp);
+    if (t.closest("[data-close]") || !t.closest("#sheet")) closeSheet();
+    return;
+  }
+  let el;
+  if ((el = t.closest(".tab"))) return goPage(el.dataset.tab, true);
+  if (t.closest("#ticker")) return actOn(ticks[tickI]);
+  if ((el = t.closest("[data-comp]"))) return showComponent(el.dataset.comp);
+  if ((el = t.closest("[data-inc]"))) return showIncident(el.dataset.inc);
+  if ((el = t.closest("[data-rel]"))) return showRelease(+el.dataset.rel);
+  if ((el = t.closest("[data-news]"))) return showNews(+el.dataset.news);
+  if ((el = t.closest("[data-limit]"))) return showLimit(el.dataset.limit);
+  if (t.closest("[data-usage]")) return showUsage();
+  if (t.closest("#hero")) return goPage("status", true);
+  if (t.closest("#scene")) { const s = $("scene"); s.classList.remove("jump"); void s.offsetWidth; s.classList.add("jump");
+    setTimeout(() => s.classList.remove("jump"), 1100); return; }
+  refreshNow();
+});
+document.addEventListener("contextmenu", e => e.preventDefault());
+let refreshing = false;
+async function refreshNow() {
+  if (refreshing) return;
+  refreshing = true; document.body.classList.add("refreshing");
+  await Promise.all([pollStatus(), pollUsage(), pollNews(), new Promise(r => setTimeout(r, 600))]);
+  document.body.classList.remove("refreshing"); refreshing = false;
+}
+
+// ---------- start ----------
+const params = new URLSearchParams(location.search);
+tick(); setInterval(tick, 10_000);
+pollStatus(); setInterval(pollStatus, 60_000);
+pollUsage(); setInterval(pollUsage, 30_000);
+pollNews(); setInterval(pollNews, 300_000);
+pollWeather(); setInterval(pollWeather, 300_000);
+setInterval(buildTicker, 60_000);
+goPage(PAGES.includes(params.get("page")) ? params.get("page") : "home");
+setTimeout(() => location.reload(), 6 * 3600_000);
+</script>
+</body>
+</html>

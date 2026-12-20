@@ -1,0 +1,12 @@
+# Local settings and generated data: never commit these.
+config.json
+!*.example.json
+pi/web/data/
+usage.json
+plan.json
+cache.json
+push_key
+push_key.pub
+*.log
+.DS_Store
+__pycache__/

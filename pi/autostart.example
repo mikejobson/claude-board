@@ -1,0 +1,4 @@
+# ~/.config/labwc/autostart
+# Starts the Claude Board kiosk when the desktop session starts. labwc runs the
+# system autostart (/etc/xdg/labwc/autostart) as well as this file.
+$HOME/.local/bin/kiosk-start.sh &
