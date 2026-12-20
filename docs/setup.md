@@ -68,7 +68,9 @@ This:
 - creates an upload key, `~/.claude-board/push_key`
 - runs the collector every 2 minutes with a LaunchAgent, `local.claude-board`
 - adds a status line to Claude Code (`~/.claude/settings.json`), unless you
-  already have one; it backs up the file first
+  already have one; it backs up the file first. Besides recording plan
+  limits, it starts an upload every 15 seconds at most while you work, so
+  the board keeps up with you
 
 It finishes by printing a command for the Pi.
 

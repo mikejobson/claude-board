@@ -9,22 +9,28 @@
 | `pi/bin/kiosk-start.sh` | Pi, at login | Starts the server, waits for it, then runs Chromium in kiosk mode and restarts it if it exits |
 | `pi/bin/claude-board-server.sh` | Pi | Keeps `server.py` running |
 | `pi/bin/kiosk-restart.sh` | Pi, by hand | Restarts the kiosk inside the running desktop session (works over SSH) |
-| `mac/statusline.py` | Mac, run by Claude Code | Saves your plan limits from Claude Code's status line input |
-| `mac/collect.py` | Mac, every 2 minutes | Totals Claude Code usage from its logs and uploads it to the Pi |
+| `mac/statusline.py` | Mac, run by Claude Code | Saves your plan limits from Claude Code's status line input, and starts an upload while you work |
+| `mac/collect.py` | Mac, every 15 s while you use Claude Code, and every 2 minutes | Totals Claude Code usage from its logs and uploads it to the Pi |
 
 ## Where the data comes from
 
 | Data | Source | Refresh |
 |---|---|---|
-| Plan limits (5-hour, weekly) | Claude Code's status line input (`rate_limits`), saved by `statusline.py` | After each Claude Code reply; uploaded every 2 min |
-| Claude Code usage | Claude Code session logs, `~/.claude/projects/**/*.jsonl` | Every 2 min |
+| Plan limits (5-hour, weekly) | Claude Code's status line input (`rate_limits`), saved by `statusline.py` | After each Claude Code reply |
+| Claude Code usage | Claude Code session logs, `~/.claude/projects/**/*.jsonl` | Within about 15 s while you use Claude Code; every 2 min otherwise |
 | Service status and incidents | `status.claude.com/api/v2` (fetched by the browser) | Every 60 s |
 | Claude Code releases | GitHub API, `anthropics/claude-code` releases | Every 30 min |
 | Anthropic news | `anthropic.com/news` (no feed exists, so the page is parsed) | Every 30 min |
 | Weather | [Open-Meteo](https://open-meteo.com) forecast API | Every 15 min |
 
-The page polls the Pi's server every 30 seconds for usage and every 5 minutes
-for news and weather, and reloads itself every 6 hours. Tapping empty space
+While you use Claude Code, the status line starts `collect.py` in the
+background at most every 15 seconds, so the board follows your work closely.
+The LaunchAgent still runs it every 2 minutes, to catch up after sleep and
+when you're idle. A lock stops two runs overlapping.
+
+The page checks the Pi's server for usage every 10 seconds while Claude Code
+is active (a reply in the last 5 minutes) and every 30 seconds otherwise,
+checks news and weather every 5 minutes, and reloads itself every 6 hours. Tapping empty space
 refreshes everything at once.
 
 ### Plan limits
@@ -82,7 +88,28 @@ follow the sun at your location. It holds an umbrella in rain and shivers at
 
 To preview a scene, add `?wx=<code>` to the board's URL, such as `?wx=63`
 (rain), `?wx=73` (snow), `?wx=45` (fog) or `?wx=95` (thunderstorm). `?page=usage`
-opens on a given page.
+opens on a given page, and `&hold=1` stops the pages rotating. To show a test
+URL on the Pi's screen:
+
+```bash
+KIOSK_URL="http://127.0.0.1:8080/?page=home&wx=73&hold=1" ~/.local/bin/kiosk-restart.sh
+```
+
+## Keeping the Pi cool
+
+A browser that animates continuously redraws 60 times a second, which kept a
+Pi 5 above 75°C. So the ambient animations move in steps, at pixel-art frame
+rates (the critter about 12 moves a second, clouds about 4, progress bars 2),
+and the browser has nothing to draw between steps. Rain, snow and stars are a
+few tiled layers rather than one element per drop, and pages off screen
+pause. The speech bubble rides inside the walking critter, so it needs no
+script to follow it.
+
+Measured on a Pi 5 (Chromium, share of one core): Home with rain went from
+155% to 35%, Usage from 113% to 9%, Status from 71% to 13%, News from 59% to
+8%. In normal use, with the pages rotating, the browser averages about 17% of
+one core (it was about 76%) and the Pi runs around 65°C instead of 76°C. If you add
+animations, use `steps()` timing and keep them off hidden pages.
 
 ## What leaves your network
 

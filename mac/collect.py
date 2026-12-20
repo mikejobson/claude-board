@@ -11,6 +11,7 @@ the CLAUDE_BOARD_HOST environment variable. With neither set it only writes
 ~/.claude-board/usage.json locally.
 """
 import datetime as dt
+import fcntl
 import json
 import os
 import subprocess
@@ -125,6 +126,12 @@ def finish(b):
 
 def main():
     BOARD.mkdir(exist_ok=True)
+    # The status line and the LaunchAgent can both start this; one run at a time is enough.
+    lock = open(BOARD / "collect.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
     now = time.time()
     cutoff = now - (DAYS + 1) * 86400
     try:

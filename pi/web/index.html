@@ -23,7 +23,7 @@
   .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
   .brand svg { width: 42px; height: 36px; }
   .brand svg rect { shape-rendering: crispEdges; }
-  .brand .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  .brand .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s step-end infinite; }
   .brand small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
   .ticker { height: 52px; border-radius: 26px; background: var(--panel); border: 1px solid var(--line); overflow: hidden;
     position: relative; display: flex; align-items: center; }
@@ -35,12 +35,12 @@
   .tk .tag { flex: none; height: 36px; padding: 0 14px 0 12px; border-radius: 18px; display: flex; align-items: center; gap: 8px;
     font-size: 12.5px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase;
     background: color-mix(in srgb, var(--state) 20%, transparent); color: var(--state); }
-  .tk .tag i { width: 9px; height: 9px; border-radius: 50%; background: var(--state); animation: glow 2s ease-in-out infinite; }
+  .tk .tag i { width: 9px; height: 9px; border-radius: 50%; background: var(--state); animation: glow 2s steps(2) infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--state) 25%, transparent); } }
   .tk .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dcd9d0; }
   .tk .tx b { color: var(--text); font-weight: 650; }
   .tk-prog { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--state, var(--clay)); opacity: .6;
-    animation: prog var(--dur) linear forwards; transform-origin: left; transform: scaleX(0); width: 100%; }
+    animation: prog var(--dur) steps(var(--steps, 14)) forwards; transform-origin: left; transform: scaleX(0); width: 100%; }
   .clock { text-align: right; }
   .clock .time { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
   .clock .date { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
@@ -57,23 +57,22 @@
   .scene { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line);
     background: radial-gradient(ellipse at 80% 0%, #2b211d 0%, transparent 55%), linear-gradient(#181716, #1f1d1b 70%); }
   .scene.day { background: radial-gradient(ellipse at 82% 8%, #3a2a22 0%, transparent 55%), linear-gradient(#201c1a, #262320 70%); }
-  .star { position: absolute; width: 3px; height: 3px; background: #f0eee6; border-radius: 1px; opacity: .15;
-    animation: twinkle var(--t) ease-in-out infinite var(--d); }
-  @keyframes twinkle { 50% { opacity: .8; } }
-  .scene.day .star { display: none; }
-  .orb-sky { position: absolute; right: 64px; top: 46px; width: 74px; height: 74px; border-radius: 50%;
-    background: #e9e3d3; box-shadow: 0 0 60px 10px rgba(233,227,211,.12); }
-  .orb-sky::after { content: ""; position: absolute; width: 74px; height: 74px; border-radius: 50%; left: 20px; top: -12px; background: #1b1a18; }
-  .scene.day .orb-sky { background: var(--clay); box-shadow: 0 0 80px 22px rgba(217,119,87,.25); animation: sunpulse 6s ease-in-out infinite; }
-  .scene.day .orb-sky::after { display: none; }
+  .stars { position: absolute; left: 0; top: 0; width: 100%; height: 400px; background-size: 100% 100%; opacity: .2;
+    animation: twinkle var(--t) steps(6) infinite alternate var(--d); }
+  @keyframes twinkle { to { opacity: .85; } }
+  .scene.day .stars { display: none; }
+  /* Night: a crescent drawn with an inset shadow (no dark disc over the sky). Day: the sun. */
+  .orb-sky { position: absolute; right: 64px; top: 46px; width: 74px; height: 74px; border-radius: 50%; background: transparent;
+    box-shadow: inset 20px -9px 0 0 #e9e3d3, -6px 4px 50px 4px rgba(233,227,211,.07); }
+  .scene.day .orb-sky { background: var(--clay); box-shadow: 0 0 80px 22px rgba(217,119,87,.25); animation: sunpulse 6s steps(6) infinite; }
   @keyframes sunpulse { 50% { box-shadow: 0 0 100px 34px rgba(217,119,87,.32); } }
-  .cloud { position: absolute; height: 14px; background: #2c2a27; border-radius: 2px; opacity: .8; animation: drift linear infinite; }
+  .cloud { position: absolute; height: 14px; background: #2c2a27; border-radius: 2px; opacity: .8; animation: drift infinite; }
   .cloud::before { content: ""; position: absolute; left: 14px; top: -10px; width: 50%; height: 10px; background: inherit; }
   @keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(820px); } }
   .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: #2a2724;
     border-top: 6px solid #3a3531; }
   .ground::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 6px;
-    background: repeating-linear-gradient(90deg, #33302c 0 18px, transparent 18px 40px); animation: scroll 8s linear infinite; }
+    background: repeating-linear-gradient(90deg, #33302c 0 18px, transparent 18px 40px); animation: scroll 8s steps(40) infinite; }
   .scene[data-mood="sleep"] .ground::before, .scene[data-mood="worried"] .ground::before { animation-play-state: paused; }
   @keyframes scroll { to { background-position: -40px 0; } }
   .hud { position: absolute; left: 26px; top: 24px; display: flex; gap: 10px; }
@@ -82,12 +81,17 @@
   .hud .h .k { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-top: 1px; }
   .hud .h.cost .v { color: var(--clay); }
 
-  .bubble { position: absolute; left: 0; bottom: 236px; transform: translateX(34px); will-change: transform; max-width: 520px; background: var(--panel2); border: 1px solid #3a3733;
+  @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+  /* The bubble rides in the walker (left: the critter's centre). --p runs 0 to 1 as the
+     critter strolls right, sliding the tail from 100px in from the bubble's left edge to
+     100px in from its right, so the bubble stays inside the scene at both ends. */
+  .bubble { position: absolute; left: 84px; bottom: 180px; width: max-content; max-width: 520px;
+    transform: translateX(calc(-100px - var(--p) * (100% - 200px))); background: var(--panel2); border: 1px solid #3a3733;
     border-radius: 18px; padding: 16px 20px; font-size: 24px; line-height: 1.3; font-weight: 500;
     box-shadow: 0 10px 30px rgba(0,0,0,.35); }
   .bubble.pop { animation: bubblePop .5s cubic-bezier(.3,1.6,.5,1); }
   @keyframes bubblePop { from { scale: .85; opacity: 0; } }
-  .bubble::after { content: ""; position: absolute; left: calc(var(--tail, 102px) - 10px); bottom: -11px; width: 20px; height: 20px; background: var(--panel2);
+  .bubble::after { content: ""; position: absolute; left: calc(90px + var(--p) * (100% - 200px)); bottom: -11px; width: 20px; height: 20px; background: var(--panel2);
     border-right: 1px solid #3a3733; border-bottom: 1px solid #3a3733; transform: rotate(45deg); }
   .bubble b { color: var(--clay); font-weight: 750; }
   .bubble .sub { display: block; color: var(--muted); font-size: 16px; margin-top: 6px; font-weight: 400; }
@@ -96,37 +100,40 @@
   .critter { width: 168px; height: 144px; display: block; overflow: visible; transform-origin: 50% 100%; }
   .critter rect { shape-rendering: crispEdges; }
   .shadow { position: absolute; left: 24px; right: 24px; bottom: -8px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.35); }
-  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
-  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s step-end infinite; }
+  @keyframes blink { 0% { transform: scaleY(1); } 95% { transform: scaleY(.1); } 97% { transform: scaleY(1); } }
   .legs-a, .legs-b { transform-box: fill-box; }
   .zzz, .bang, .heart, .spark { position: absolute; font-weight: 800; pointer-events: none; opacity: 0; }
-  .scene[data-mood="idle"] .critter { animation: bob 2.6s ease-in-out infinite; }
-  .scene[data-mood="idle"] .walker { animation: stroll 30s ease-in-out infinite; }
+  .scene[data-mood="idle"] .critter { animation: bob 2.6s steps(5) infinite; }
+  .scene[data-mood="idle"] .walker { animation: stroll 30s steps(72) infinite; }
+  .scene[data-mood="idle"] .flipper { animation: flip 30s steps(72) infinite; }
+  .flipper { position: absolute; inset: 0; }
   @keyframes bob { 50% { transform: translateY(-5px); } }
   @keyframes stroll {
-    0%, 25% { transform: translateX(0) scaleX(1); }
-    45% { transform: translateX(420px) scaleX(1); } 46%, 62% { transform: translateX(420px) scaleX(-1); }
-    82%, 100% { transform: translateX(0) scaleX(-1); } }
+    0%, 25% { transform: translateX(0); --p: 0; }
+    45%, 62% { transform: translateX(420px); --p: 1; }
+    82%, 100% { transform: translateX(0); --p: 0; } }
+  @keyframes flip { 0%, 45% { transform: scaleX(1); } 46%, 100% { transform: scaleX(-1); } }
   .scene[data-mood="idle"] .legs-a { animation: patter .5s steps(1) infinite; }
   .scene[data-mood="idle"] .legs-b { animation: patter .5s steps(1) infinite .25s; }
-  .scene[data-mood="working"] .critter { animation: bounce .55s ease-in-out infinite; }
+  .scene[data-mood="working"] .critter { animation: bounce .55s steps(2) infinite; }
   .scene[data-mood="working"] .legs-a { animation: patter .28s steps(1) infinite; }
   .scene[data-mood="working"] .legs-b { animation: patter .28s steps(1) infinite .14s; }
   @keyframes bounce { 50% { transform: translateY(-10px) scaleY(1.03); } }
   @keyframes patter { 0% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-  .scene[data-mood="working"] .spark { animation: spark 1.4s ease-out infinite; color: var(--clay); font-size: 26px; }
+  .scene[data-mood="working"] .spark { animation: spark 1.4s steps(4) infinite; color: var(--clay); font-size: 26px; }
   .spark.s2 { animation-delay: .45s !important; } .spark.s3 { animation-delay: .9s !important; }
   @keyframes spark { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 20% { opacity: 1; }
     100% { opacity: 0; transform: translate(var(--dx), -60px) scale(1.2); } }
-  .scene[data-mood="sleep"] .critter { animation: breathe 4s ease-in-out infinite; }
+  .scene[data-mood="sleep"] .critter { animation: breathe 4s steps(6) infinite; }
   .scene[data-mood="sleep"] .eyes { animation: none; transform: scaleY(.15); }
   @keyframes breathe { 50% { transform: scale(1.04, .97); } }
-  .scene[data-mood="sleep"] .zzz { animation: zzz 3.6s ease-out infinite; color: var(--muted); font-size: 24px; }
+  .scene[data-mood="sleep"] .zzz { animation: zzz 3.6s steps(8) infinite; color: var(--muted); font-size: 24px; }
   .zzz.z2 { animation-delay: 1.2s !important; font-size: 30px !important; } .zzz.z3 { animation-delay: 2.4s !important; font-size: 36px !important; }
   @keyframes zzz { 0% { opacity: 0; transform: translate(0,0); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(40px,-70px); } }
-  .scene[data-mood="worried"] .critter { animation: shake .5s ease-in-out infinite; }
+  .scene[data-mood="worried"] .critter { animation: shake .5s step-end infinite; }
   @keyframes shake { 25% { transform: translateX(-4px) rotate(-2deg); } 75% { transform: translateX(4px) rotate(2deg); } }
-  .scene[data-mood="worried"] .bang { opacity: 1; animation: pop 1s ease-in-out infinite; color: var(--critical); font-size: 44px; }
+  .scene[data-mood="worried"] .bang { opacity: 1; animation: pop 1s steps(3) infinite; color: var(--critical); font-size: 44px; }
   @keyframes pop { 50% { transform: translateY(-6px) scale(1.15); } }
   .scene.jump .critter { animation: jump .7s cubic-bezier(.3,1.6,.5,1) !important; }
   @keyframes jump { 40% { transform: translateY(-60px) scaleY(1.06); } 70% { transform: translateY(0) scaleY(.88); } }
@@ -144,10 +151,13 @@
     background: color-mix(in srgb, var(--state) 55%, var(--line)); }
   .batt i { border-radius: 6px; background: var(--panel2); transition: background .35s, box-shadow .35s; position: relative; overflow: hidden; }
   .batt i.on { background: var(--state); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--state) 70%, transparent); }
-  .batt i.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
-    transform: translateX(-120%); animation: shine 4s ease-in-out infinite var(--sd); }
-  @keyframes shine { 30%, 100% { transform: translateX(120%); } }
-  .cell.low .batt i.on { animation: lowblink 1.4s ease-in-out infinite; }
+  /* One shine per battery, sweeping across the lit segments every 8 s. */
+  .sheen { position: absolute; left: 7px; top: 7px; bottom: 7px; width: 0; border-radius: 6px; overflow: hidden; pointer-events: none; }
+  .sheen::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 120px;
+    background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.3) 50%, transparent 80%);
+    transform: translateX(-130px); animation: shine 8s steps(64) infinite; }
+  @keyframes shine { 0% { transform: translateX(-130px); } 25%, 100% { transform: translateX(460px); } }
+  .cell.low .batt i.on { animation: lowblink 1.4s steps(2) infinite; }
   @keyframes lowblink { 50% { opacity: .45; } }
   .cell .row1 { display: flex; justify-content: space-between; align-items: baseline; }
   .cell .row2 { display: flex; justify-content: space-between; align-items: flex-end; }
@@ -161,24 +171,23 @@
 
   /* ---------- weather ---------- */
   .wx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .drop { position: absolute; top: -40px; width: 2px; height: 20px; border-radius: 1px;
-    background: linear-gradient(rgba(170,190,225,0), rgba(170,190,225,.75)); animation: fall var(--t) linear infinite var(--d); }
-  @keyframes fall { from { transform: translate(0, 0) rotate(10deg); } to { transform: translate(-120px, 720px) rotate(10deg); } }
-  .flake { position: absolute; top: -12px; width: 6px; height: 6px; background: #ebe8e0; opacity: .85; animation: snow var(--t) linear infinite var(--d); }
-  @keyframes snow { 25% { transform: translate(14px, 175px); } 50% { transform: translate(-10px, 350px); }
-    75% { transform: translate(12px, 525px); } 100% { transform: translate(0, 700px); } }
+  /* Rain and snow are a few tiled layers that move one tile per loop, in steps
+     (cheap on the Pi), rather than one animated element per drop. */
+  .fall { position: absolute; left: -140px; right: -140px; top: -300px; bottom: -80px; background-repeat: repeat;
+    animation: fall var(--t) steps(var(--n)) infinite; transform: rotate(var(--r)); }
+  @keyframes fall { from { transform: rotate(var(--r)) translateY(0); } to { transform: rotate(var(--r)) translateY(200px); } }
   .fogband { position: absolute; left: -50%; width: 200%; height: 160px; border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(205,200,190,.16), transparent 70%); animation: fogdrift 28s ease-in-out infinite alternate; }
+    background: radial-gradient(ellipse at center, rgba(205,200,190,.16), transparent 70%); animation: fogdrift 28s steps(56) infinite alternate; }
   @keyframes fogdrift { to { transform: translateX(22%); } }
-  .flash { position: absolute; inset: 0; background: #dfe6ff; opacity: 0; animation: flash 11s infinite; }
+  .flash { position: absolute; inset: 0; background: #dfe6ff; opacity: 0; animation: flash 11s step-end infinite; }
   @keyframes flash { 0%, 86%, 100% { opacity: 0; } 87% { opacity: .38; } 88% { opacity: 0; } 89.5% { opacity: .55; } 91.5% { opacity: 0; } }
   .scene.grey { background: linear-gradient(#1d1d1c, #232220 70%) !important; }
-  .scene.grey .star, .scene.grey .orb-sky { display: none; }
+  .scene.grey .stars, .scene.grey .orb-sky { display: none; }
   .scene.grey .cloud { background: #353330; }
   .scene.wx-snow .ground { border-top-color: #d9d6cf; background: #3a3836; }
   .scene.wx-rain .ground, .scene.wx-storm .ground { background: #232120; }
   .scene.wx-rain .ground::after, .scene.wx-storm .ground::after { content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 4px;
-    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(150,170,210,.25) 60px 110px, transparent 110px 170px); animation: shimmer 3s ease-in-out infinite; }
+    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(150,170,210,.25) 60px 110px, transparent 110px 170px); animation: shimmer 3s steps(3) infinite; }
   @keyframes shimmer { 50% { opacity: .3; } }
   .wxcard { position: absolute; right: 24px; top: 24px; text-align: right; background: rgba(18,18,17,.6); border: 1px solid var(--line);
     border-radius: 16px; padding: 12px 18px; min-width: 210px; }
@@ -187,13 +196,13 @@
   .wxcard .tnow { font-size: 44px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .wxcard .wdesc { font-size: 16px; font-weight: 600; }
   .wxcard .wsub { font-size: 13px; color: var(--muted); margin-top: 3px; }
-  .orb-sky { right: 272px !important; top: 44px !important; }
+  .orb-sky { right: 282px !important; top: 44px !important; }
   .umbrella { position: absolute; left: 14px; top: -88px; width: 140px; height: 100px; display: none; overflow: visible; }
   .umbrella rect { shape-rendering: crispEdges; }
-  .scene.wet .umbrella { display: block; animation: sway 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  .scene.wet .umbrella { display: block; animation: sway 2.4s steps(4) infinite; transform-origin: 50% 100%; }
   @keyframes sway { 50% { transform: rotate(-4deg); } }
-  .scene.wet .bubble { bottom: 306px; }
-  .scene.cold .shiv { animation: shiver .14s linear infinite; }
+  .scene.wet .bubble { bottom: 250px; }
+  .scene.cold .shiv { animation: shiver .14s steps(2) infinite; }
   @keyframes shiver { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
 
   /* ---------- Usage ---------- */
@@ -238,7 +247,7 @@
   .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 10% 50%, color-mix(in srgb, var(--state) 18%, transparent), transparent 60%); }
   .big-orb { position: relative; width: 88px; height: 88px; flex: none; }
   .big-orb i { position: absolute; inset: 0; border-radius: 50%; background: var(--state); }
-  .big-orb span { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--state); animation: ring 3s ease-out infinite; opacity: 0; }
+  .big-orb span { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--state); animation: ring 3s steps(24) infinite; opacity: 0; }
   .big-orb span:nth-child(2) { animation-delay: 1s; } .big-orb span:nth-child(3) { animation-delay: 2s; }
   @keyframes ring { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.7); opacity: 0; } }
   .big-orb svg { position: absolute; inset: 22px; color: #141413; }
@@ -254,7 +263,7 @@
   .tile .f { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .s { display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 650; color: var(--state); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--state); flex: none; }
-  .tile.bad .dot { animation: glow 1.6s ease-in-out infinite; }
+  .tile.bad .dot { animation: glow 1.6s steps(2) infinite; }
   .inc { padding: 22px 22px 14px; display: flex; flex-direction: column; gap: 14px; }
   .list { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 14px; min-height: 0; mask-image: linear-gradient(to bottom, #000 86%, transparent); }
   .item { border-left: 4px solid var(--state); padding: 3px 0 3px 14px; }
@@ -294,6 +303,8 @@
 
   /* page entrance */
   .page .rise { opacity: 0; transform: translateY(18px); }
+  /* Pages off screen keep still. */
+  .page:not(.shown) *, .page:not(.shown) *::before, .page:not(.shown) *::after { animation-play-state: paused !important; }
   .page.shown .rise { animation: rise .6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(var(--i, 0) * 70ms + 250ms); }
   @keyframes rise { to { opacity: 1; transform: none; } }
 
@@ -307,7 +318,7 @@
     border-color: color-mix(in srgb, var(--clay) 50%, var(--line)); }
   .tab.on svg { color: var(--clay); }
   .tab .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--clay); transform-origin: left; transform: scaleX(0); }
-  .tab.on .prog.run { animation: prog var(--dur) linear forwards; }
+  .tab.on .prog.run { animation: prog var(--dur) steps(var(--steps, 60)) forwards; }
   .tab .pin { position: absolute; right: 14px; top: 8px; font-size: 11px; color: var(--muted); display: none; }
   .tab.on.pinned .pin { display: block; }
   @keyframes prog { to { transform: scaleX(1); } }
@@ -374,9 +385,10 @@
         <div class="h cost"><div class="v" id="h-cost">–</div><div class="k">API value</div></div>
         <div class="h"><div class="v" id="h-msgs">–</div><div class="k">responses</div></div>
       </div>
-      <div class="bubble" id="bubble">Waking up…</div>
       <div class="ground"></div>
       <div class="walker">
+        <div class="bubble" id="bubble">Waking up…</div>
+        <div class="flipper">
         <div class="shadow"></div>
         <svg class="umbrella" viewBox="0 0 14 10"><g fill="#5b8def"><rect x="5" y="0" width="4" height="1"/><rect x="3" y="1" width="8" height="1"/>
           <rect x="1" y="2" width="12" height="1"/><rect x="0" y="3" width="14" height="1"/></g><g fill="#4673d0"><rect x="0" y="3" width="2" height="1"/><rect x="6" y="3" width="2" height="1"/><rect x="12" y="3" width="2" height="1"/></g>
@@ -393,6 +405,7 @@
         <span class="zzz z1" style="left:138px;top:6px">z</span><span class="zzz z2" style="left:144px;top:0">z</span><span class="zzz z3" style="left:150px;top:-6px">Z</span>
         <span class="bang" style="left:72px;top:-50px">!</span>
         <span class="heart" style="left:68px;top:-30px">♥</span>
+        </div>
       </div>
     </div>
     <div class="cells">
@@ -527,12 +540,19 @@ function tick() {
   if (statusOk) $("checked").textContent = "status.claude.com · checked " + ago(statusOk);
   renderLimits(); updateMood();
 }
+// Single quotes: these go inside style="..." attributes. encodeURIComponent leaves ' alone, so the SVGs use only ".
+const svgUrl = svg => `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
 function buildSky(clouds) {
   let html = "";
-  for (let i = 0; i < 46; i++)
-    html += `<span class="star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 62).toFixed(1)}%;--t:${(2 + Math.random() * 4).toFixed(1)}s;--d:-${(Math.random() * 5).toFixed(1)}s"></span>`;
-  for (let i = 0; i < clouds; i++)
-    html += `<span class="cloud" style="top:${110 + (i * 53) % 260}px;width:${90 + (i * 37) % 120}px;animation-duration:${60 + (i * 23) % 70}s;animation-delay:-${(i * 17) % 60}s"></span>`;
+  for (let layer = 0; layer < 3; layer++) {   // 3 star layers twinkling out of step
+    let pts = "";
+    for (let i = 0; i < 16; i++) pts += `<rect x="${(Math.random() * 744).toFixed(0)}" y="${(Math.random() * 396).toFixed(0)}" width="3" height="3" fill="#f0eee6"/>`;
+    html += `<div class="stars" style="background-image:${svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 746 400" preserveAspectRatio="none">${pts}</svg>`)};--t:${2.6 + layer * 1.3}s;--d:-${layer * 1.1}s"></div>`;
+  }
+  for (let i = 0; i < clouds; i++) {
+    const dur = 60 + (i * 23) % 70;   // about 4 moves a second
+    html += `<span class="cloud" style="top:${110 + (i * 53) % 260}px;width:${90 + (i * 37) % 120}px;animation-duration:${dur}s;animation-timing-function:steps(${dur * 4});animation-delay:-${(i * 17) % 60}s"></span>`;
+  }
   $("sky").innerHTML = html;
 }
 buildSky(3);
@@ -612,12 +632,13 @@ function renderLimits(replay) {
     el.classList.toggle("low", left != null && left <= 20);
     if (!el.dataset.built) {
       el.innerHTML = `<div class="row1"><span class="label">${LIMIT_NAMES[key]}</span><span class="asof"></span></div>
-        <div class="batt">${Array.from({ length: 10 }, (_, i) => `<i style="--sd:${i * 0.08}s"></i>`).join("")}</div>
+        <div class="batt">${"<i></i>".repeat(10)}<span class="sheen"></span></div>
         <div class="row2"><div class="pct">–</div><div class="reset"></div></div>`;
       el.dataset.built = 1;
     }
     const segs = [...el.querySelectorAll(".batt i")];
     const lit = left == null ? 0 : Math.max(left > 0 ? 1 : 0, Math.round(left / 10));
+    el.querySelector(".sheen").style.width = `calc(${lit * 10}% - ${lit ? 14 : 0}px)`;
     if (replay) segs.forEach(s => { s.style.transitionDelay = "0s"; s.classList.remove("on"); });
     segs.forEach((s, i) => {
       const on = i < lit;
@@ -682,9 +703,12 @@ function renderUsage(replay) {
   });
   // models
   const ms = (u.week.models || []).slice(0, 4), mmax = Math.max(...ms.map(m => m.tokens), 1);
-  $("models").innerHTML = ms.map(m => `<div class="model"><div class="mt"><span>${esc(m.model)}</span><span>${tok(m.tokens)} · ${usd(m.cost)}</span></div>
+  const modelsHtml = ms.map(m => `<div class="model"><div class="mt"><span>${esc(m.model)}</span><span>${tok(m.tokens)} · ${usd(m.cost)}</span></div>
     <div class="mb"><i data-w="${(m.tokens / mmax) * 100}"></i></div></div>`).join("") || '<div class="quiet">No usage yet.</div>';
-  setTimeout(() => $("models").querySelectorAll("i").forEach(i => i.style.width = i.dataset.w + "%"), 400);
+  if (replay || $("models").dataset.html !== modelsHtml) {
+    $("models").innerHTML = modelsHtml; $("models").dataset.html = modelsHtml;
+    setTimeout(() => $("models").querySelectorAll("i").forEach(i => i.style.width = i.dataset.w + "%"), 400);
+  }
 }
 async function pollUsage() {
   try {
@@ -730,12 +754,20 @@ function renderWeather() {
   if (key === wxKey) return;
   wxKey = key;
   buildSky({ clear: 1, partly: 4, cloudy: 7, fog: 3, rain: 7, snow: 6, storm: 8 }[info.k]);
-  const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
   let fx = "";
-  if (info.k === "rain" || info.k === "storm")
-    for (let i = 0; i < info.n; i++) fx += `<span class="drop" style="left:${rnd(-2, 115)}%;--t:${rnd(.55, .9)}s;--d:-${rnd(0, 1)}s"></span>`;
-  if (info.k === "snow")
-    for (let i = 0; i < info.n; i++) fx += `<span class="flake" style="left:${rnd(-2, 102)}%;--t:${rnd(7, 13)}s;--d:-${rnd(0, 13)}s;opacity:${rnd(.4, .95)}"></span>`;
+  // A 200px tile of drops or flakes; each layer moves down one tile per loop.
+  const tile = (count, draw) => { let g = ""; for (let i = 0; i < count; i++) g += draw(10 + Math.random() * 180, Math.random() * 150); return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${g}</svg>`); };
+  const layer = (img, secs, steps, rot, extra = "") => `<div class="fall" style="background-image:${img};--t:${secs}s;--n:${steps};--r:${rot}deg;${extra}"></div>`;
+  if (info.k === "rain" || info.k === "storm") {
+    const n = Math.round(info.n / 10);
+    fx += layer(tile(Math.ceil(n * 1.3), (x, y) => `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="1.5" height="16" fill="rgba(170,190,225,.35)"/>`), .45, 9, 10);
+    fx += layer(tile(n, (x, y) => `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="2" height="26" rx="1" fill="rgba(170,190,225,.7)"/>`), .28, 6, 10);
+  }
+  if (info.k === "snow") {
+    const n = Math.round(info.n / 8);
+    fx += layer(tile(n, (x, y) => `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="4" height="4" fill="rgba(235,232,224,.5)"/>`), 6, 36, -5);
+    fx += layer(tile(n, (x, y) => `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="6" height="6" fill="rgba(235,232,224,.9)"/>`), 3.5, 28, 6);
+  }
   if (info.k === "fog")
     for (let i = 0; i < 4; i++) fx += `<span class="fogband" style="top:${120 + i * 110}px;animation-duration:${22 + i * 9}s;animation-delay:-${i * 7}s"></span>`;
   if (info.k === "storm") fx += `<span class="flash"></span>`;
@@ -754,19 +786,6 @@ async function pollWeather() {
 }
 
 // ---------- mascot ----------
-// Keep the speech bubble over the critter as it strolls, inside the scene,
-// with its tail pointing at the critter.
-function followBubble() {
-  if (page === "home") {
-    const sc = $("scene").getBoundingClientRect(), cr = document.querySelector("#scene .critter").getBoundingClientRect();
-    const b = $("bubble"), bw = b.offsetWidth, cx = cr.left + cr.width / 2 - sc.left;
-    const x = Math.max(20, Math.min(sc.width - bw - 20, cx - 100));
-    b.style.transform = `translateX(${x.toFixed(1)}px)`;
-    b.style.setProperty("--tail", Math.max(28, Math.min(bw - 28, cx - x)).toFixed(1) + "px");
-  }
-  requestAnimationFrame(followBubble);
-}
-requestAnimationFrame(followBubble);
 let lastMood = "";
 function updateMood() {
   const u = data.usage, s = data.summary, scene = $("scene");
@@ -864,7 +883,7 @@ function nextTick() {
   box.querySelectorAll(".tk").forEach(o => { o.classList.remove("in"); o.classList.add("out"); setTimeout(() => o.remove(), 500); });
   box.querySelector(".tk-prog")?.remove();
   box.insertAdjacentHTML("beforeend", `<div class="tk in" style="--state: var(${it.c})"><span class="tag"><i></i>${esc(it.tag)}</span><span class="tx">${it.h}</span></div>
-    <div class="tk-prog" style="--state: var(${it.c}); --dur: ${TICK_MS}ms"></div>`);
+    <div class="tk-prog" style="--state: var(${it.c}); --dur: ${TICK_MS}ms; --steps: ${TICK_MS / 500}"></div>`);
   clearTimeout(tickTimer); tickTimer = setTimeout(nextTick, TICK_MS);
 }
 
@@ -885,7 +904,7 @@ function goPage(p, user) {
     const on = el.dataset.tab === p;
     el.classList.toggle("on", on); el.classList.toggle("pinned", on && !!user);
     const pr = el.querySelector(".prog"); pr.classList.remove("run"); void pr.offsetWidth;
-    if (on) { el.style.setProperty("--dur", dur + "ms"); pr.classList.add("run"); }
+    if (on) { el.style.setProperty("--dur", dur + "ms"); el.style.setProperty("--steps", Math.max(1, Math.round(dur / 500))); pr.classList.add("run"); }
   });
   if (changed) {
     document.querySelectorAll(".page").forEach(pg => pg.classList.remove("shown"));
@@ -894,7 +913,8 @@ function goPage(p, user) {
     if (p === "usage") renderUsage(true);
   }
   clearTimeout(pageTimer);
-  pageTimer = setTimeout(() => goPage(PAGES[(idx + 1) % PAGES.length]), dur);
+  if (!new URLSearchParams(location.search).has("hold"))  // ?hold=1 keeps one page, for testing
+    pageTimer = setTimeout(() => goPage(PAGES[(idx + 1) % PAGES.length]), dur);
 }
 
 // ---------- popups ----------
@@ -1036,7 +1056,11 @@ async function refreshNow() {
 const params = new URLSearchParams(location.search);
 tick(); setInterval(tick, 10_000);
 pollStatus(); setInterval(pollStatus, 60_000);
-pollUsage(); setInterval(pollUsage, 30_000);
+(async function usageLoop() {
+  await pollUsage();
+  const u = data.usage, active = u && (u.active_sessions > 0 || Date.now() / 1000 - (u.last_activity || 0) < 300);
+  setTimeout(usageLoop, active ? 10_000 : 30_000);
+})();
 pollNews(); setInterval(pollNews, 300_000);
 pollWeather(); setInterval(pollWeather, 300_000);
 setInterval(buildTicker, 60_000);

@@ -37,10 +37,10 @@ for 2 minutes), and tap anything for details.
  Mac (where you use Claude Code)                  Raspberry Pi (kiosk)
  ───────────────────────────────                  ─────────────────────────────────
  Claude Code ─ status line ─▶ plan.json           server.py on 127.0.0.1:8080
- ~/.claude/projects/*.jsonl                         ├─ serves the board (index.html)
-        │                                           ├─ /api/news    GitHub releases + anthropic.com/news
+ ~/.claude/projects/*.jsonl  │ (starts uploads)     ├─ serves the board (index.html)
+        │                    ▼                      ├─ /api/news    GitHub releases + anthropic.com/news
         ▼                                           └─ /api/weather Open-Meteo
- collect.py (every 2 min) ── ssh, upload-only key ─▶ data/usage.json
+ collect.py (≤15 s while working, else 2 min) ── ssh, upload-only key ─▶ data/usage.json
                                                    Chromium in kiosk mode ◀─ status.claude.com
 ```
 

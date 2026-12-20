@@ -10,3 +10,5 @@ push_key.pub
 *.log
 .DS_Store
 __pycache__/
+last_push
+collect.lock
