@@ -911,11 +911,15 @@ function wxOutlook(w) {   // one line about the next 24 hours
   const hs = w.hours || [], now = wxInfo(w.current.weather_code).k, wet = k => ["rain", "snow", "storm"].includes(k);
   const at = h => h === hs[0] ? "now" : "around " + hhmm(h.time);
   let icon = w.current.weather_code, text;
-  const rainy = hs.find(h => h.precipitation_probability >= 50 || wet(wxInfo(h.weather_code).k));
+  const rainy = hs.find(h => h.precipitation_probability >= 50 || (wet(wxInfo(h.weather_code).k) && h.precipitation_probability >= 30));
   if (wet(now)) {
     const dry = hs.find(h => h.precipitation_probability < 30 && !wet(wxInfo(h.weather_code).k));
     text = dry ? `Should ease off ${at(dry)}.` : "Wet for the next 24 hours.";
-  } else if (rainy) { icon = rainy.weather_code; text = `${wxInfo(rainy.weather_code).k === "snow" ? "Snow" : "Rain"} likely ${at(rainy)}${rainy.precipitation_probability ? ` (${rainy.precipitation_probability}%)` : ""}.`; }
+  } else if (rainy) {
+    const what = wxInfo(rainy.weather_code).k === "snow" ? "snow" : "rain", p = rainy.precipitation_probability;
+    icon = rainy.weather_code;
+    text = p >= 60 ? `${what[0].toUpperCase() + what.slice(1)} likely ${at(rainy)} (${p}%).` : `Chance of ${what} ${at(rainy)} (${p}%).`;
+  }
   else {
     const ts = hs.map(h => h.temperature_2m);
     text = ts.length ? `Dry for the next 24 hours, ${deg(Math.min(...ts))} to ${deg(Math.max(...ts))}.` : "";

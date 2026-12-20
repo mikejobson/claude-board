@@ -90,7 +90,7 @@ fi
 echo
 echo "Installing on $HOST over ssh (it may ask for the Pi's password)..."
 # Send the pi/ folder and run its installer, in one ssh session.
-COPYFILE_DISABLE=1 tar -C "$HERE/.." -czf - pi | ssh "$HOST" \
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$HERE/.." -czf - pi | ssh "$HOST" \
     "set -e; d=\$(mktemp -d); tar -xzf - -C \"\$d\"; bash \"\$d/pi/install.sh\" --start --push-key '$PUB'; rm -rf \"\$d\""
 
 echo
