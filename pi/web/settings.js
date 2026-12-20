@@ -1,11 +1,14 @@
 // Settings for Claude Board, shared by the board's Settings page (on the Pi's
 // touchscreen) and settings.html (from a phone or computer, with the PIN).
 //
-//   BoardSettings(root, { pin: () => "123456" | null, osk: true|false, onChange: settings => {}, extraChecks: () => [rows] })
+//   BoardSettings(root, { pin: () => "123456" | null, osk: true|false, nav: true|false,
+//                         onChange: settings => {}, onActivity: () => {}, extraChecks: () => [rows] })
 (function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const PAGE_NAMES = { home: "Home", usage: "Usage", status: "Status", news: "News", weather: "Weather" };
+  const PAGE_NAMES = { home: "Home", sessions: "Sessions", usage: "Usage", status: "Status", news: "News", weather: "Weather" };
   const SAVER_NAMES = { 0: "Off", 15: "15 min", 30: "30 min", 60: "1 hour", 120: "2 hours" };
+  const FINISHED_NAMES = { 0: "Off", 1: "1 min", 2: "2 min", 5: "5 min", 10: "10 min" };
+  const SECTIONS = [["loc", "Weather"], ["screen", "Screen"], ["alerts", "Alerts"], ["computers", "Computers"], ["check", "Check"]];
 
   function ago(sec) {
     if (sec == null) return "never";
@@ -15,9 +18,13 @@
     const h = Math.round(m / 60);
     return h < 48 ? h + " h ago" : Math.round(h / 24) + " days ago";
   }
+  const shift = (t, mins) => {   // "23:00" + 30 -> "23:30", wrapping at midnight
+    const [h, m] = t.split(":").map(Number), v = ((h * 60 + m + mins) % 1440 + 1440) % 1440;
+    return String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0");
+  };
 
   window.BoardSettings = function (root, opts = {}) {
-    let state = null, results = [], searching = false, message = "", health = null;
+    let state = null, results = [], searching = false, message = "", health = null, section = "loc", removing = null;
 
     async function api(path, body) {
       const headers = { "X-Board": "1" };
@@ -36,19 +43,27 @@
       opts.onChange?.(state.settings);
       checkHealth();
     }
-    async function save(change, note) {
+    function note(text) {
+      message = text; render();
+      clearTimeout(note.t); note.t = setTimeout(() => { message = ""; render(); }, 4000);
+    }
+    async function save(change, text) {
       try {
         const out = await api("api/settings", change);
         state = { ...state, ...out };
-        message = note || "Saved";
         opts.onChange?.(state.settings);
-      } catch (e) { message = e.message; }
-      render();
-      clearTimeout(save.t); save.t = setTimeout(() => { message = ""; render(); }, 4000);
+        note(text || "Saved");
+      } catch (e) { note(e.message); }
+    }
+    async function action(path, body, text) {
+      try { state = { ...state, ...(await api(path, body || {})) }; if (text) note(text); else render(); }
+      catch (e) { note(e.message); }
     }
     async function checkHealth() {
       try { health = await api("api/health"); } catch (e) { health = { error: e.message }; }
+      if (state && health.machines) state.machines = health.machines;
       renderChecks();
+      if (section === "computers") renderComputers();
     }
     async function search() {
       const q = root.querySelector(".set-q").value.trim();
@@ -63,67 +78,141 @@
     }
 
     // ---------- rendering ----------
+    const seg = (items, on, attr) => `<div class="set-seg">${items.map(([v, t]) =>
+      `<button class="${String(on) === String(v) ? "on" : ""}" data-${attr}="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
+    const toggle = (on, attr) => `<button class="set-toggle ${on ? "on" : ""}" data-${attr}="${on ? 0 : 1}" aria-label="Switch"><i></i></button>`;
+
     function render() {
       if (!state) { root.innerHTML = `<div class="set-card"><div class="set-quiet">Loading settings…</div></div>`; return; }
       const s = state.settings, q = root.querySelector(".set-q")?.value || "";
       const host = state.host || {};
       const url = `http://${host.mdns}:${host.port}/settings`;
+      root.classList.toggle("set-paged", !!opts.nav);
+      root.dataset.sec = section;
       root.innerHTML = `
-      <section class="set-card set-loc">
+      ${opts.nav ? `<nav class="set-nav">${SECTIONS.map(([k, t]) => `<button class="${k === section ? "on" : ""}" data-nav="${k}">${t}</button>`).join("")}
+        <div class="set-msg">${esc(message)}</div></nav>` : `<div class="set-msg set-msg-top">${esc(message)}</div>`}
+      <section class="set-card set-loc" data-for="loc">
         <span class="set-label">Weather location</span>
         <div class="set-place"><b>${esc(s.location.name)}</b><span>${esc(s.location.detail || `${s.location.lat}, ${s.location.lon}`)}</span></div>
         <form class="set-search"><input class="set-q" placeholder="Search for a town or city" autocomplete="off" ${opts.osk ? "readonly inputmode=\"none\"" : ""} value="${esc(q)}">
           <button class="set-btn primary" type="submit">${searching ? "…" : "Search"}</button></form>
         <div class="set-results">${results.map((r, i) => `<button class="set-result" data-pick="${i}"><b>${esc(r.name)}</b><span>${esc(r.detail)}</span></button>`).join("")}</div>
-        <div class="set-msg">${esc(message)}</div>
-        <span class="set-label">Units</span>
-        <div class="set-seg">${[["metric", "°C · km/h"], ["imperial", "°F · mph"]].map(([v, t]) =>
-          `<button class="${s.units === v ? "on" : ""}" data-units="${v}">${t}</button>`).join("")}</div>
       </section>
-      <section class="set-card set-display">
+      <section class="set-card set-units" data-for="loc">
+        <span class="set-label">Units</span>
+        ${seg([["metric", "°C · km/h"], ["imperial", "°F · mph"]], s.units, "units")}
+        <span class="set-label">Weather warnings</span>
+        ${seg([["all", "Warnings + forecast"], ["official", "Official only"], ["off", "Off"]], s.weather_alerts, "wxalerts")}
+        <div class="set-note">Official warnings come from the national weather service (in Europe through MeteoAlarm, in the US
+          from the National Weather Service). Forecast alerts are worked out from the forecast: strong gusts, heavy rain, snow, ice, frost or heat in the next 24 hours.</div>
+      </section>
+      <section class="set-card set-display" data-for="screen">
         <span class="set-label">Screensaver after</span>
-        <div class="set-seg">${(state.saver_choices || [0, 15, 30, 60, 120]).map(m =>
-          `<button class="${s.screensaver_minutes === m ? "on" : ""}" data-saver="${m}">${SAVER_NAMES[m] || m + " min"}</button>`).join("")}</div>
+        ${seg((state.saver_choices || [0, 15, 30, 60, 120]).map(m => [m, SAVER_NAMES[m] || m + " min"]), s.screensaver_minutes, "saver")}
         <div class="set-note">Starts when nobody has touched the screen and Claude Code isn't running.</div>
         <span class="set-label">Pages that rotate</span>
         <div class="set-chips">${(state.pages || Object.keys(PAGE_NAMES)).map(p =>
           `<button class="${s.rotate.includes(p) ? "on" : ""}" data-rotate="${p}">${PAGE_NAMES[p] || p}</button>`).join("")}</div>
+        <div class="set-note">Sessions only comes round while Claude Code has something going on.</div>
+      </section>
+      <section class="set-card set-night" data-for="screen">
+        <span class="set-label">Night mode</span>
+        ${seg([["off", "Off"], ["dim", "Dim"], ["sleep", "Screen off"]], s.night_mode, "night")}
+        <div class="set-times">
+          <div><span>From</span><button class="set-btn" data-time="night_start:-30">−</button><b>${esc(s.night_start)}</b><button class="set-btn" data-time="night_start:30">+</button></div>
+          <div><span>Until</span><button class="set-btn" data-time="night_end:-30">−</button><b>${esc(s.night_end)}</b><button class="set-btn" data-time="night_end:30">+</button></div>
+        </div>
+        <div class="set-note">${s.night_mode === "sleep"
+          ? "At night the screensaver comes on after 5 minutes, and then the screen turns off. Touch it to wake it. Alerts turn it back on."
+          : s.night_mode === "dim" ? "At night everything is shown much darker, and the screensaver comes on after 5 minutes. Alerts still show."
+          : "The board looks the same day and night."}</div>
+      </section>
+      <section class="set-card set-alerts" data-for="alerts">
+        <span class="set-label">When Claude Code needs you</span>
+        <div class="set-remote">${toggle(s.alert_needs_you, "needs")}
+          <div>${s.alert_needs_you ? "On. When a session waits for your permission, a question or a plan review for more than a few seconds, the board shows it, and wakes from the screensaver or night mode."
+            : "Off. Sessions waiting for you still show on the Sessions page."}</div></div>
+        <span class="set-label">When a task finishes</span>
+        ${seg((state.finished_choices || [0, 1, 2, 5, 10]).map(m => [m, m ? (FINISHED_NAMES[m] || m + " min") + "+" : "Off"]), s.alert_finished, "finished")}
+        <div class="set-note">${s.alert_finished ? `Shows when a reply that took ${s.alert_finished} minute${s.alert_finished > 1 ? "s" : ""} or more is done, so quick back-and-forth doesn't set it off.` : "Off."}</div>
+        <div class="set-note">These need Claude Code's hooks on each computer, which the installer adds. Sessions that were already open when you installed start reporting after a restart.</div>
+      </section>
+      <section class="set-card set-computers" data-for="computers"><div class="set-comp"></div>
         <span class="set-label">Change settings from your phone or computer</span>
-        <div class="set-remote">
-          <button class="set-toggle ${s.remote ? "on" : ""}" data-remote="${s.remote ? 0 : 1}" aria-label="Allow"><i></i></button>
+        <div class="set-remote">${toggle(s.remote, "remote")}
           <div>${s.remote
             ? `Open <b>${esc(url)}</b>${host.ip ? ` or <b>http://${esc(host.ip)}:${host.port}/settings</b>` : ""}`
-            : "Off. Turn on to use this page from another device on your network."}</div>
+            : "Off. Turn on to open these settings from another device on your network."}</div>
         </div>
         ${s.remote && state.pin ? `<div class="set-pin"><span>PIN</span><b>${esc(state.pin)}</b><button class="set-btn" data-newpin>New PIN</button></div>` : ""}
       </section>
-      <section class="set-card set-check">
+      <section class="set-card set-pairing" data-for="computers"></section>
+      <section class="set-card set-check" data-for="check">
         <span class="set-label">Connection check</span>
         <div class="set-rows"></div>
       </section>`;
+      renderComputers();
       renderChecks();
     }
 
+    function addresses() {
+      const h = state.host || {};
+      return [h.tailscale_name, h.mdns, h.ip, h.tailscale_ip].filter(Boolean);
+    }
+    function renderComputers() {
+      const box = root.querySelector(".set-comp"), pbox = root.querySelector(".set-pairing"); if (!box || !state) return;
+      const ms = state.machines || [], now = Date.now() / 1000, p = state.pairing;
+      const list = ms.map(m => {
+        const seen = m.seen_at ? now - m.seen_at : null;
+        const st = seen == null ? "bad" : seen < 600 ? "ok" : "warn";
+        return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${seen == null ? "Nothing received yet" : "Last upload " + ago(seen)}${m.hooks_at ? "" : " · no session alerts yet"}</span></div>
+          ${state.local ? `<button class="set-btn small ${removing === m.id ? "danger" : ""}" data-remove="${esc(m.id)}">${removing === m.id ? "Tap to remove" : "Remove"}</button>` : ""}</div>`;
+      }).join("") || `<div class="set-quiet">No computers paired yet.</div>`;
+      const cmds = addresses().slice(0, 3).map(a => `<code>./install.sh --pair ${esc(a)}</code>`).join("");
+      const tail = (state.host || {}).tailscale_name || (state.host || {}).tailscale_ip;
+      let pair;
+      if (p && p.until > now) pair = `<span class="set-label">Pair a computer</span><div class="set-pair">
+          <div class="set-code"><b>${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</b><small>code for the next<br>${Math.max(1, Math.round((p.until - now) / 60))} min</small></div>
+          <div class="set-note">On the computer, get the claude-board folder (git clone https://github.com/mikejobson/claude-board), and in it run one of these, then type the code:</div>
+          ${cmds}
+          <div class="set-note">${tail ? "The Tailscale name works from anywhere on your tailnet; the others only at home." : "Any of these works. With Tailscale on this Pi, its Tailscale name would work from anywhere too."}</div>
+          <button class="set-btn" data-pair="0">Cancel</button></div>`;
+      else pair = `<span class="set-label">Pair a computer</span>
+          <div class="set-note">Each computer you pair sends its Claude Code usage and sessions here. The board adds them all up, and shows each one's sessions.</div>
+          ${state.local ? `<button class="set-btn primary" data-pair="1">Pair a computer</button>
+            <div class="set-note">You'll get a code to type on the computer. It works once, for 10 minutes.</div>`
+            : `<div class="set-note">Pairing starts on the board's own screen: More, Settings, Computers.</div>`}`;
+      box.innerHTML = `<span class="set-label">Computers sending to this board</span><div class="set-rows">${list}</div>`;
+      if (pbox) pbox.innerHTML = pair;
+    }
+
     function renderChecks() {
-      const box = root.querySelector(".set-rows"); if (!box) return;
+      const box = root.querySelector(".set-check .set-rows"); if (!box) return;
       const h = health;
       if (!h) { box.innerHTML = `<div class="set-quiet">Checking…</div>`; return; }
       if (h.error) { box.innerHTML = `<div class="set-quiet">${esc(h.error)}</div>`; return; }
       const age = t => t ? h.now - t : null;
-      const target = `${h.user}@${h.host?.mdns || "this-pi.local"}`;
+      const addr = h.host?.mdns || "this-pi.local";
       const rows = [];
-      const ua = age(h.usage_at);
-      rows.push(ua == null ? ["bad", "Usage from your Mac", "Nothing received yet.", `On your Mac, in the claude-board folder, run <code>./install.sh ${esc(target)}</code>`]
-        : ua < 300 ? ["ok", "Usage from your Mac", `Last upload ${ago(ua)}.`]
-        : ["warn", "Usage from your Mac", `Last upload ${ago(ua)}.`, ua < 86400
-          ? "Uploads pause while the Mac sleeps and resume when it wakes."
-          : `Is the Mac on? If it is, check <code>~/.claude-board/collect.log</code> on it, or run <code>./install.sh ${esc(target)}</code> again.`]);
+      const ms = h.machines || [];
+      if (!ms.length) rows.push(h.usage_at
+        ? ["warn", "Computers", "Usage arrives the old way (ssh).", `Re-run the installer to pair: <code>./install.sh ${esc(h.user)}@${esc(addr)}</code>`]
+        : ["bad", "Computers", "None paired yet.", `On your computer, in the claude-board folder, run <code>./install.sh ${esc(h.user)}@${esc(addr)}</code>, or tap Pair a computer under Computers.`]);
+      for (const m of ms) {
+        const a = age(m.usage_at);
+        rows.push(a == null ? ["bad", esc(m.name), "Paired, but nothing received yet.", "Is it on, and on this network or your tailnet? Check <code>~/.claude-board/collect.log</code> on it."]
+          : a < 600 ? ["ok", esc(m.name), `Last upload ${ago(a)}${m.hooks_at ? "; session alerts working" : ""}.`, m.hooks_at ? "" : "Session alerts start once Claude Code runs there with the hooks: restart sessions that were open during the install."]
+          : ["warn", esc(m.name), `Last upload ${ago(a)}.`, a < 86400 ? "Uploads pause while it sleeps and resume when it wakes."
+            : "Is it on? If it is, check <code>~/.claude-board/collect.log</code> on it, or run <code>./install.sh --pair " + esc(addr) + "</code> there again."]);
+      }
       const pa = age(h.plan_at);
       rows.push(pa == null ? ["bad", "Plan limits", "Not reported yet.", "They come from Claude Code's status line: use Claude Code once. If they still don't appear, run the installer again (it sets up the status line)."]
         : pa < 6 * 3600 ? ["ok", "Plan limits", `Reported ${ago(pa)}.`]
         : ["warn", "Plan limits", `Last reported ${ago(pa)}.`, "They update whenever you use Claude Code."]);
       rows.push(h.weather_error && !h.weather_at ? ["bad", "Weather", "Can't reach Open-Meteo.", esc(h.weather_error)]
         : h.weather_error ? ["warn", "Weather", `Last update ${ago(age(h.weather_at))}; the latest attempt failed.`, esc(h.weather_error)]
+        : h.alerts_error ? ["warn", "Weather", `Updated ${ago(age(h.weather_at))}, but official warnings couldn't be fetched.`, esc(h.alerts_error)]
         : h.weather_at ? ["ok", "Weather", `Updated ${ago(age(h.weather_at))}.`] : ["warn", "Weather", "Fetching…"]);
       const ne = h.news_errors || [];
       rows.push(!h.news_at ? ["warn", "News", "Fetching…"]
@@ -162,29 +251,53 @@
       const t = e.target;
       let el;
       if (t.closest(".set-q")) return openOsk();
+      if ((el = t.closest("[data-nav]"))) { section = el.dataset.nav; closeOsk(); removing = null; render(); if (section === "check" || section === "computers") checkHealth(); return; }
       if ((el = t.closest("[data-pick]"))) {
         const r = results[+el.dataset.pick]; results = [];
         root.querySelector(".set-q").value = "";
         return save({ location: r }, `Location set to ${r.name}`);
       }
       if ((el = t.closest("[data-units]"))) return save({ units: el.dataset.units });
+      if ((el = t.closest("[data-wxalerts]"))) return save({ weather_alerts: el.dataset.wxalerts });
       if ((el = t.closest("[data-saver]"))) return save({ screensaver_minutes: +el.dataset.saver });
+      if ((el = t.closest("[data-night]"))) return save({ night_mode: el.dataset.night });
+      if ((el = t.closest("[data-time]"))) {
+        const [k, d] = el.dataset.time.split(":");
+        return save({ [k]: shift(state.settings[k], +d) });
+      }
+      if ((el = t.closest("[data-needs]"))) return save({ alert_needs_you: el.dataset.needs === "1" });
+      if ((el = t.closest("[data-finished]"))) return save({ alert_finished: +el.dataset.finished });
       if ((el = t.closest("[data-rotate]"))) {
         const p = el.dataset.rotate, cur = state.settings.rotate;
         const next = cur.includes(p) ? cur.filter(x => x !== p) : [...cur, p];
-        if (!next.length) { message = "At least one page has to stay in the rotation."; return render(); }
+        if (!next.length) return note("At least one page has to stay in the rotation.");
         return save({ rotate: next });
       }
       if ((el = t.closest("[data-remote]"))) {
         const on = el.dataset.remote === "1";
-        return save({ remote: on }, on ? "On. The board restarts its server to listen on the network…" : "Off. The board restarts its server…")
-          .then(() => setTimeout(load, 5000));
+        return save({ remote: on }, on ? "On. Open the address shown, and enter the PIN." : "Off.");
       }
       if (t.closest("[data-newpin]")) return save({ new_pin: true }, "New PIN made. The old one no longer works.");
+      if ((el = t.closest("[data-pair]"))) return el.dataset.pair === "1" ? action("api/pair/start") : action("api/pair/stop");
+      if ((el = t.closest("[data-remove]"))) {
+        const id = el.dataset.remove;
+        if (removing !== id) { removing = id; renderComputers(); setTimeout(() => { if (removing === id) { removing = null; renderComputers(); } }, 4000); return; }
+        removing = null;
+        return action("api/machines/remove", { id }, "Removed. It can pair again at any time.");
+      }
     });
 
     render();
     load().catch(e => { root.innerHTML = `<div class="set-card"><div class="set-quiet">${esc(e.message)}</div></div>`; if (e.status === 401) opts.onAuthFail?.(); });
-    return { reload: load, checkHealth, closeOsk, renderChecks };
+    return {
+      reload: load, checkHealth, closeOsk, renderChecks,
+      setBoard(b) {   // the board passes its live state, so pairing and computers update at once
+        if (!state) return;
+        const pairing = b.pairing || null, ms = b.machines || state.machines;
+        const changed = JSON.stringify([pairing, ms]) !== JSON.stringify([state.pairing, state.machines]);
+        state.pairing = pairing; state.machines = ms;
+        if (changed) { if (pairing === null && section === "computers") checkHealth(); renderComputers(); }
+      },
+    };
   };
 })();

@@ -7,12 +7,16 @@
 | `pi/web/index.html` | Pi, in Chromium | The whole board: layout, animations, touch, polling, screensaver |
 | `pi/web/settings.js`, `settings.css` | Pi, in Chromium | The settings, shared by the board's Settings page and `settings.html` |
 | `pi/web/settings.html` | Your phone or computer | The settings from another device, behind the PIN |
-| `pi/web/server.py` | Pi | Serves the board on port 8080; fetches news, releases and weather; reads and saves settings; town search; connection check |
+| `pi/web/server.py` | Pi | Serves the board on port 8080; pairs computers and takes their uploads; adds up usage across them; fetches news, releases, weather and warnings; reads and saves settings; town search; connection check; turns the screen off at night |
 | `pi/bin/kiosk-start.sh` | Pi, at login | Starts the server, waits for it, then runs Chromium in kiosk mode and restarts it if it exits |
 | `pi/bin/claude-board-server.sh` | Pi | Keeps `server.py` running |
 | `pi/bin/kiosk-restart.sh` | Pi, by hand | Restarts the kiosk inside the running desktop session (works over SSH) |
-| `mac/statusline.py` | Mac, run by Claude Code | Saves your plan limits from Claude Code's status line input, and starts an upload while you work |
-| `mac/collect.py` | Mac, every 15 s while you use Claude Code, and every 2 minutes | Totals Claude Code usage from its logs and uploads it to the Pi |
+| `mac/statusline.py` | Each computer, run by Claude Code | Saves your plan limits from Claude Code's status line input, and starts an upload while you work |
+| `mac/hook.py` | Each computer, run by Claude Code's hooks | Keeps track of each session's state and sends changes to the board straight away |
+| `mac/collect.py` | Each computer, every 15 s while you use Claude Code, and every 2 minutes | Totals Claude Code usage from its logs and sends it, with the sessions, to the board |
+| `mac/board.py` | Each computer | Pairing, and signed uploads to whichever of the board's addresses answers |
+
+(The `mac/` folder works on Linux too.)
 
 ## Where the data comes from
 
@@ -23,16 +27,18 @@
 | Service status and incidents | `status.claude.com/api/v2` (fetched by the browser) | Every 60 s |
 | Claude Code releases | GitHub API, `anthropics/claude-code` releases | Every 30 min |
 | Anthropic news | `anthropic.com/news` (no feed exists, so the page is parsed) | Every 30 min |
+| Sessions | Claude Code hooks, run by `hook.py` | As they happen |
 | Weather | [Open-Meteo](https://open-meteo.com) forecast API | Every 15 min |
+| Official weather warnings | [MeteoAlarm](https://meteoalarm.org) (Europe) or the [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | Every 15 min |
 
 While you use Claude Code, the status line starts `collect.py` in the
 background at most every 15 seconds, so the board follows your work closely.
 The LaunchAgent still runs it every 2 minutes, to catch up after sleep and
 when you're idle. A lock stops two runs overlapping.
 
-The page checks the Pi's server for usage every 10 seconds while Claude Code
-is active (a reply in the last 5 minutes) and every 30 seconds otherwise,
-checks news and weather every 5 minutes, and reloads itself every 6 hours. Tapping empty space
+The page holds a request open to the Pi's server (`/api/board`), which
+answers as soon as any computer sends something new, so a session that needs
+you shows within a second or so. It checks news and weather every 5 minutes, and reloads itself every 6 hours. Tapping empty space
 refreshes everything at once.
 
 ### Plan limits
@@ -55,7 +61,19 @@ at 1.25× or 2× input, cache reads, and 2× for fast mode). It's what the usage
 would cost on the API, not what a Claude plan charges. Prices are in the
 `PRICES` table in `collect.py`.
 
-### `usage.json`
+### Several computers
+
+Each computer sends its own totals. The board adds them up: today counts a
+computer only if its numbers are from today, the week adds up each day, and
+plan limits (which are for your account, not a computer) come from whichever
+computer saw them last. A computer that hasn't sent anything for 8 days is
+left out.
+
+### What a computer sends
+
+`usage` is the shape below. `sessions` is a list of `{id, project, state,
+kind, activity, detail, model, since, turn_secs, tokens_today, …}`; the board
+drops any other field.
 
 ```jsonc
 {
@@ -75,21 +93,88 @@ would cost on the API, not what a Claude plan charges. Prices are in the
 }
 ```
 
+## Sessions and alerts
+
+The installer adds hooks to `~/.claude/settings.json` that run `hook.py` on
+these Claude Code events. They run in the background (`async`), so Claude
+Code never waits for them, and print nothing.
+
+| Event | Session state |
+|---|---|
+| `UserPromptSubmit` | working |
+| `PreToolUse` | working, with the step: "Editing index.html", "Reading notes.md", the description Claude gave a command, "Searching the code" |
+| `PreToolUse` for `AskUserQuestion` or `ExitPlanMode` | needs you: a question, or a plan to review |
+| `PermissionRequest`, `Notification` (permission or question) | needs you: permission, with the step it's for |
+| `PostToolUse` | working again, once you've answered |
+| `Stop`, `StopFailure` | finished (or stopped with an error), with how long the reply took |
+| `SessionEnd` | removed |
+
+`hook.py` keeps one small file per session in `~/.claude-board/sessions/` and
+sends the list when a state changes (new steps at most every 4 seconds). The
+collector sends it too, every 2 minutes, and adds sessions with recent replies
+that the hooks haven't seen, such as ones started before you installed. A
+session that has been "working" for 15 minutes without a sign of life is shown
+as idle, and finished sessions count as idle after 30 minutes.
+
+On the board:
+
+- **Needs you:** after 10 seconds waiting (so a permission you answer
+  straight away doesn't flash up), a banner across the top, a badge on the
+  Sessions tab and the first ticker item. It wakes the screensaver and night
+  mode. Tap it to dismiss it and open Sessions.
+- **Finished:** when a reply that took at least the time set in Settings
+  finishes, a banner for that session, and the critter celebrates.
+- **Sessions page:** comes round in the rotation only while a session is
+  working, waiting or recently finished.
+
+## Night mode
+
+Between the hours set in Settings:
+
+- **Dim** puts a dark layer over the board.
+- **Screen off** turns the display off (`wlopm --off`, which most HDMI
+  screens treat as standby) once the screensaver has started, and covers the
+  page in black in case the screen doesn't go off.
+
+Either way the screensaver starts after 5 minutes without a touch, even if
+Claude Code is busy, and an alert or a touch brings the screen back. Add
+`?night=1` to the board's URL to see night mode now.
+
+## Weather warnings
+
+- **Official:** in Europe from MeteoAlarm's feed for your country, keeping
+  warnings whose area contains your location; in the US from the National
+  Weather Service for your point. Your country is looked up once from your
+  location (OpenStreetMap) and saved. Elsewhere there are only forecast alerts.
+- **Forecast:** worked out from Open-Meteo's next 24 hours: gusts of 65 km/h
+  or more, 15 mm of rain in the day or 6 mm in an hour, snow, rain near
+  freezing (ice), −3° or below, 30° or above, thunderstorms, and fog for
+  3 hours or more.
+
+They show on the Weather page and the Home weather card (tap one for
+details), and in the ticker. Settings can limit them to official ones or turn
+them off.
+
 ## The critter
 
 Its mood comes from, in order:
 
-1. **Worried** when Claude services have a major outage or a plan limit has 10% or less left.
-2. **Working** when Claude Code replied in the last 5 minutes.
-3. **Asleep** after an hour without Claude Code, and between 23:00 and 07:00.
-4. **Idle** otherwise: it strolls about and mentions the weather.
+1. **Alert** (waves, with a "!") when a session needs you.
+2. **Worried** when Claude services have a major outage or a plan limit has 10% or less left.
+3. **Celebrating** for 2 minutes after a task of a minute or more finishes.
+4. **Juggling** (working faster) with more than one session working, or
+   **working** when Claude Code is busy.
+5. **Asleep** after an hour without Claude Code, and at night.
+6. **Idle** otherwise: it strolls about and mentions the weather or a warning.
 
 The weather picks the scene (WMO weather codes from Open-Meteo). Day and night
-follow the sun at your location. It holds an umbrella in rain and shivers at
-1° or below.
+follow the sun at your location. It holds an umbrella in rain, shivers at 1°
+or below, leans into gusts of 45 km/h or more, and wears sunglasses on clear
+days of 20° or more.
 
 To preview a scene, add `?wx=<code>` to the board's URL, such as `?wx=63`
-(rain), `?wx=73` (snow), `?wx=45` (fog) or `?wx=95` (thunderstorm). `?page=usage`
+(rain), `?wx=73` (snow), `?wx=45` (fog) or `?wx=95` (thunderstorm), and
+`?windy=1`, `?shades=1` or `?alert=1` (a sample alert). `?page=usage`
 opens on a given page, and `&hold=1` stops the pages rotating. To show a test
 URL on the Pi's screen:
 
@@ -109,17 +194,36 @@ A touch wakes it and does nothing else, so you can't tap something by
 accident. It also wakes by itself when Claude Code starts working. Add
 `?saver=1` to the board's URL to see it straight away.
 
-## Settings from other devices
+## Security
 
-The server listens only on `127.0.0.1` until you turn on **Change settings
-from your phone or computer**. Then it restarts listening on your network too,
-and requests from other devices:
+The server listens on your network (port 8080, IPv4 and IPv6) so your
+computers can reach it. Requests from anywhere but the Pi itself can reach
+only:
 
-- reach only the settings page and the settings, town search and connection
-  check APIs; everything else, including your usage, answers 404
-- need the PIN shown on the Pi's screen; after 5 wrong PINs a device is locked
-  out for 10 minutes
-- can't make a new PIN; only the Pi's screen can
+- **`/api/pair`**, with the 6-digit code the board shows. It works only for 10
+  minutes after you tap **Pair a computer**, pairs one computer, and stops
+  after 5 wrong codes. A device that gets 5 codes wrong is locked out for 10
+  minutes. The answer is the computer's key: 32 random bytes.
+- **`/api/push`**, signed: each upload carries the computer's ID, the time,
+  and an HMAC-SHA256 of the time and the body made with its key. The board
+  refuses a wrong signature, an unknown or removed computer, and a time more
+  than 5 minutes out, so a copied upload can't be replayed later. The key
+  itself never crosses the network after pairing.
+- **The settings page**, only when **Change settings from your phone or
+  computer** is on, and only with the PIN shown on the Pi's screen; after 5
+  wrong PINs a device is locked out for 10 minutes. Another device can't make
+  a new PIN, pair or remove a computer, or turn off the screen.
+
+Everything else, including your usage and sessions, answers 404. The board
+serves only its own page files; `config.json`, `machines.json` (the keys,
+readable only by you) and the data folder aren't served at all.
+
+Uploads are plain HTTP. On your home network anyone who can watch its traffic
+could read them (usage numbers, project names and steps, never your prompts
+or code) but not forge one. Over Tailscale they're encrypted.
+
+When you set up the Pi from a computer with `./install.sh pi@…`, that
+computer is paired over the SSH login instead, without a code.
 
 The page on the Pi itself needs no PIN; the server checks both the client
 address and the `Host` header, so a web page can't pretend to be local. Changes
@@ -151,21 +255,8 @@ animations, use `steps()` timing and keep them off hidden pages.
 | Pi | www.anthropic.com | Nothing beyond a normal web request |
 | Pi | api.open-meteo.com | Your location's latitude and longitude |
 | Pi | geocoding-api.open-meteo.com | The town you search for, when you search |
-| Pi | nominatim.openstreetmap.org | The town you search for, only if Open-Meteo didn't find it |
+| Pi | nominatim.openstreetmap.org | The town you search for, only if Open-Meteo didn't find it; and once, your location's coordinates, to find its country for warnings |
+| Pi | feeds.meteoalarm.org | Nothing beyond a normal web request (the whole country's feed is fetched) |
+| Pi | api.weather.gov | Your location's latitude and longitude (US only) |
 
-Your Claude Code usage only travels from your Mac to your Pi, over SSH.
-
-## The upload key
-
-`mac/install.sh` creates `~/.claude-board/push_key`, which has no passphrase
-so the LaunchAgent can use it unattended. On the Pi it is added as:
-
-```
-restrict,command="cat > claude-status/data/usage.json.tmp && mv -f claude-status/data/usage.json.tmp claude-status/data/usage.json" ssh-ed25519 AAAA... claude-board-push
-```
-
-The forced command runs instead of anything the client asks for, and `restrict` disables
-port, agent and X11 forwarding and terminals. If the key leaked, the worst
-anyone could do is put wrong numbers on the board. The collector also bypasses
-any SSH agent (`IdentityAgent=none`), so it works when a password manager's
-agent is locked.
+Your Claude Code usage and sessions only travel from your computers to your Pi.

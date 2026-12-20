@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Collect Claude Code usage for the Pi status board and send it to the Pi.
+"""Collect Claude Code usage for Claude Board and send it to the board.
 
 Reads Claude Code session logs (~/.claude/projects/**/*.jsonl) for the last
-7 days, totals tokens and an API-list-price cost estimate, merges the plan
-limits saved by statusline.py, and writes usage.json to the Pi over SSH.
-Run by launchd every 2 minutes (local.claude-board.plist).
+7 days, totals tokens and an API-list-price cost estimate, adds the plan
+limits saved by statusline.py and the sessions hook.py keeps track of, and
+sends it all to the board this computer is paired with (see board.py).
+Runs every 2 minutes (launchd or a systemd timer), and every 15 s or so while
+you use Claude Code (started by statusline.py).
 
-The Pi's address comes from ~/.claude-board/config.json ({"host": "..."}) or
-the CLAUDE_BOARD_HOST environment variable. With neither set it only writes
-~/.claude-board/usage.json locally.
+  collect.py            collect and send
+  collect.py --no-push  only write ~/.claude-board/usage.json
 """
 import datetime as dt
 import fcntl
 import json
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -23,7 +23,10 @@ BOARD = Path.home() / ".claude-board"
 PROJECTS = Path.home() / ".claude" / "projects"
 CACHE = BOARD / "cache.json"
 OUT = BOARD / "usage.json"
+SESSIONS = BOARD / "sessions"            # one file per session, kept by hook.py
+STATS = BOARD / "session_stats.json"     # tokens and model per session, for hook.py's uploads
 DAYS = 7
+CACHE_VERSION = 2
 
 # USD per million tokens: input, output, cache read. Cache writes are priced
 # from input: 1.25x for 5-minute entries, 2x for 1-hour entries.
@@ -47,16 +50,6 @@ NAMES = {
 }
 
 
-def pi_host():
-    """user@host or host of the Pi, from the environment or ~/.claude-board/config.json."""
-    if os.environ.get("CLAUDE_BOARD_HOST"):
-        return os.environ["CLAUDE_BOARD_HOST"]
-    try:
-        return json.loads((BOARD / "config.json").read_text()).get("host")
-    except (OSError, ValueError):
-        return None
-
-
 def price_for(model):
     for key in sorted(PRICES, key=len, reverse=True):
         if model.startswith(key):
@@ -65,10 +58,16 @@ def price_for(model):
 
 
 def parse_file(path):
-    """Return one row per API message: [id, iso_ts, model, session, in, out, cw5m, cw1h, cr, fast]."""
-    rows = {}
+    """Return (rows, cwd): one row per API message, [id, iso_ts, model, session, in, out, cw5m, cw1h, cr, fast],
+    and the session's working folder."""
+    rows, cwd = {}, None
     with open(path, "rb") as f:
         for raw in f:
+            if cwd is None and b'"cwd"' in raw:
+                try:
+                    cwd = json.loads(raw).get("cwd")
+                except ValueError:
+                    pass
             if b'"usage"' not in raw or b'"assistant"' not in raw:
                 continue
             try:
@@ -90,7 +89,7 @@ def parse_file(path):
                          u.get("input_tokens") or 0, u.get("output_tokens") or 0,
                          cw5m, cw1h, u.get("cache_read_input_tokens") or 0,
                          1 if u.get("speed") == "fast" else 0]
-    return list(rows.values())
+    return list(rows.values()), cwd
 
 
 def cost_of(r):
@@ -136,10 +135,13 @@ def main():
     cutoff = now - (DAYS + 1) * 86400
     try:
         cache = json.loads(CACHE.read_text())
-    except (OSError, ValueError):
+        if cache.get("version") != CACHE_VERSION:
+            cache = {}
+    except (OSError, ValueError, AttributeError):
         cache = {}
+    files = cache.get("files", {})
 
-    new_cache, rows = {}, {}
+    new_cache, rows, cwds = {}, {}, {}
     for path in PROJECTS.rglob("*.jsonl"):
         try:
             st = path.stat()
@@ -148,15 +150,18 @@ def main():
         if st.st_mtime < cutoff:
             continue
         sig = f"{st.st_mtime_ns}:{st.st_size}"
-        entry = cache.get(str(path))
+        entry = files.get(str(path))
         if not entry or entry["sig"] != sig:
-            entry = {"sig": sig, "rows": parse_file(path)}
+            entry_rows, cwd = parse_file(path)
+            entry = {"sig": sig, "rows": entry_rows, "cwd": cwd}
         new_cache[str(path)] = entry
+        if entry.get("cwd"):
+            cwds[path.stem] = entry["cwd"]
         for r in entry["rows"]:
             rows[r[0]] = r  # resumed sessions repeat history; dedupe across files
 
     tmp = CACHE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(new_cache))
+    tmp.write_text(json.dumps({"version": CACHE_VERSION, "files": new_cache}))
     tmp.replace(CACHE)
 
     local_now = dt.datetime.now().astimezone()
@@ -165,6 +170,7 @@ def main():
     per_day = {d: blank() for d in days}
     hourly = [0] * 24
     week, recent_sessions, last_ts, last_model = blank(), set(), None, None
+    per_session = {}  # session -> tokens today, last model, last activity
 
     for r in rows.values():
         try:
@@ -177,8 +183,13 @@ def main():
         c = cost_of(r)
         add(per_day[d], r, c)
         add(week, r, c)
+        ps = per_session.setdefault(r[3], {"tokens_today": 0, "last_activity": 0, "model": None,
+                                           "cwd": cwds.get(r[3])})
+        if ts.timestamp() >= ps["last_activity"]:
+            ps["last_activity"], ps["model"] = ts.timestamp(), NAMES.get(r[2], r[2].replace("claude-", ""))
         if d == today:
             hourly[ts.hour] += r[4] + r[5] + r[6] + r[7] + r[8]
+            ps["tokens_today"] += r[4] + r[5] + r[6] + r[7] + r[8]
         if (local_now - ts).total_seconds() < 15 * 60:
             recent_sessions.add(r[3])
         if last_ts is None or ts > last_ts:
@@ -205,16 +216,54 @@ def main():
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(out))
     tmp.replace(OUT)
+    per_session.pop("", None)
+    tmp = STATS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(per_session))
+    tmp.replace(STATS)
 
-    host = pi_host()
-    if "--no-push" not in sys.argv and host:
-        with open(OUT, "rb") as f:
-            subprocess.run(
-                # push_key may only overwrite usage.json on the Pi (forced command in authorized_keys)
-                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
-                 "-o", "IdentityAgent=none", "-o", "IdentitiesOnly=yes",
-                 "-i", str(BOARD / "push_key"), host, "push"],
-                stdin=f, check=False, timeout=30)
+    if "--no-push" not in sys.argv:
+        import board
+        ok, msg = board.push({"usage": out, "sessions": sessions_payload()})
+        if not ok:
+            print(time.strftime("%Y-%m-%d %H:%M:%S"), "upload failed:", msg, flush=True)
+
+
+def sessions_payload():
+    """The sessions to show on the board: those hook.py keeps track of, with their token counts,
+    plus any session busy in the last 10 minutes that the hook hasn't seen (from the logs alone)."""
+    now = time.time()
+    try:
+        stats = json.loads(STATS.read_text())
+    except (OSError, ValueError):
+        stats = {}
+    out, seen = [], set()
+    for path in SESSIONS.glob("*.json") if SESSIONS.exists() else []:
+        try:
+            s = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        age = now - (s.get("updated") or 0)
+        if age > 12 * 3600 or (s.get("state") == "idle" and age > 3 * 3600):
+            path.unlink(missing_ok=True)  # closed without telling us, long ago
+            continue
+        if s.get("state") == "working" and age > 15 * 60:
+            s.update(state="idle", activity="")  # interrupted, or Claude Code was closed
+        st = stats.get(s.get("id"), {})
+        s.update({k: st[k] for k in ("tokens_today", "model", "last_activity") if st.get(k)})
+        s.pop("sent", None)
+        seen.add(s.get("id"))
+        out.append(s)
+    for sid, st in stats.items():
+        if sid in seen or now - (st.get("last_activity") or 0) > 600:
+            continue
+        cwd = st.get("cwd") or ""
+        busy = now - st["last_activity"] < 120
+        home = cwd.rstrip("/") == str(Path.home())
+        out.append({"id": sid, "project": "Home folder" if home else os.path.basename(cwd.rstrip("/")) or "Claude Code",
+                    "state": "working" if busy else "idle", "activity": "", "since": st["last_activity"],
+                    "updated": st["last_activity"], "tokens_today": st.get("tokens_today"),
+                    "model": st.get("model"), "last_activity": st["last_activity"]})
+    return out
 
 
 if __name__ == "__main__":

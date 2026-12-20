@@ -8,19 +8,50 @@
   see `/tmp/claude-board.log`, or run `cd ~/claude-status && python3 server.py`
   to see errors.
 
-## The board says "Mac offline"
+## The board says a computer is offline
 
-The usage file is more than 10 minutes old. On the Mac:
+Nothing has arrived from any computer for 10 minutes. **More → Settings →
+Check** lists each computer and when it last sent. On the computer:
 
 ```bash
-launchctl print gui/$(id -u)/local.claude-board | grep -E "state|last exit"
+/usr/bin/python3 ~/.claude-board/board.py status   # tries each address and says what happened
 tail ~/.claude-board/collect.log
-/usr/bin/python3 ~/.claude-board/collect.py      # run once by hand
+launchctl print gui/$(id -u)/local.claude-board | grep -E "state|last exit"   # macOS
+systemctl --user status claude-board.timer                                     # Linux
 ```
 
-If the upload fails with `Permission denied (publickey)`, the Pi doesn't have
-the push key yet: run the `./pi/install.sh --push-key` step again. A Mac that's
-asleep doesn't upload; the board catches up when it wakes.
+- **"this computer isn't paired" / "unknown computer":** it was removed on the
+  board, or the board was reinstalled. Pair again: `./install.sh --pair <board>`.
+- **"timed out" or "connection refused" for every address:** the computer
+  can't reach the Pi. Check they're on the same network (or both on
+  Tailscale), and that `curl http://<board>:8080/api/pair` from the computer
+  answers at all (a 400 or 403 there is fine, it means it's reachable).
+- **"clock is out":** the computer's or the Pi's clock is more than 5 minutes
+  wrong. Both normally set it from the internet.
+
+A computer that's asleep doesn't send; the board catches up when it wakes.
+
+## Sessions don't show, or show as idle
+
+- Sessions that were already open when you installed only report after you
+  restart them. Until then the collector shows recent ones as idle or working
+  from their logs.
+- Check the hooks are in `~/.claude/settings.json` (look for
+  `.claude-board/hook.py`), or run the installer again.
+- **Check** on the board says, for each computer, whether session alerts are
+  working (it has heard from the hooks in the last day).
+
+## The pairing code is refused
+
+Codes work once, for 10 minutes, and 5 wrong tries end the pairing: tap
+**Pair a computer** again for a new code. Type the code the board shows now,
+not an earlier one.
+
+## Night mode doesn't turn the screen off
+
+Screen off uses `wlopm`. Check it's installed (`which wlopm`; to install it:
+`sudo apt install wlopm`). Some HDMI screens ignore the standby signal: then
+the board shows black instead, which uses little power on most panels.
 
 ## The limit boxes say "No data yet"
 
@@ -30,6 +61,12 @@ asleep doesn't upload; the board catches up when it wakes.
   Code session. Restart Claude Code after changing settings.
 - Check `~/.claude-board/plan.json` exists. If it does, wait for the next
   upload (up to 2 minutes) or run `collect.py` by hand.
+
+## No weather warnings
+
+Official warnings cover Europe (MeteoAlarm) and the US. Elsewhere only
+forecast alerts appear. **Check** shows if the warnings couldn't be fetched.
+Settings can also have them limited or turned off: **More → Settings → Weather**.
 
 ## Start with the connection check
 

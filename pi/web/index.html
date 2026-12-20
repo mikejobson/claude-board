@@ -49,7 +49,7 @@
 
   /* ================= Pages ================= */
   .pages { overflow: hidden; position: relative; }
-  .track { display: flex; width: 7680px; height: 100%; transition: transform .75s cubic-bezier(.7,0,.25,1); }
+  .track { display: flex; width: 8960px; height: 100%; transition: transform .75s cubic-bezier(.7,0,.25,1); }
   .page { width: 1280px; height: 100%; padding: 10px 24px 4px; display: grid; gap: 16px; min-height: 0; }
   .page > * { min-height: 0; }
 
@@ -205,6 +205,27 @@
   .scene.wet .bubble { bottom: 250px; }
   .scene.cold .shiv { animation: shiver .14s steps(2) infinite; }
   @keyframes shiver { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+  .scene.windy .shiv { animation: lean 1.8s steps(2) infinite; transform-origin: 50% 100%; }
+  @keyframes lean { 50% { transform: rotate(-6deg) translateX(-4px); } }
+  .shades { display: none; } .scene.shady .shades { display: inline; }
+  .wxcard .wwarn { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--state); display: flex; justify-content: flex-end; gap: 6px; }
+  .wxcard .wwarn:empty { display: none; }
+
+  /* more moods: someone's needed, a long job finished, several sessions at once */
+  .arm { transform-box: fill-box; }
+  .scene[data-mood="alert"] .critter { animation: hopup .8s steps(2) infinite; }
+  @keyframes hopup { 50% { transform: translateY(-22px); } }
+  .scene[data-mood="alert"] .arm { animation: wave .4s steps(1) infinite; }
+  @keyframes wave { 50% { transform: translateY(-2px); } }
+  .scene[data-mood="alert"] .bang { opacity: 1; animation: pop .8s steps(2) infinite; color: var(--critical); font-size: 44px; }
+  .scene[data-mood="alert"] .ground::before { animation-play-state: paused; }
+  .scene[data-mood="celebrate"] .critter { animation: hopup 1s steps(4) infinite; }
+  .scene[data-mood="celebrate"] .arm { animation: wave .5s steps(1) infinite; }
+  .conf { position: absolute; opacity: 0; font-size: 24px; font-weight: 800; pointer-events: none; }
+  .scene[data-mood="celebrate"] .conf { animation: conf 1.8s steps(9) infinite; }
+  @keyframes conf { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 80px) rotate(180deg); } }
+  .scene.busy[data-mood="working"] .critter { animation-duration: .32s; }
+  .scene.busy[data-mood="working"] .legs-a, .scene.busy[data-mood="working"] .legs-b { animation-duration: .16s; }
 
   /* ---------- Usage ---------- */
   .p-usage { grid-template-columns: 1fr 420px; }
@@ -338,7 +359,7 @@
   .range i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #7fa3e0, #e8b339, var(--clay)); background-size: var(--bw) 100%; background-position: var(--bx) 0; }
 
   /* ---------- Settings ---------- */
-  .p-settings { grid-template-columns: 410px 390px 1fr; }
+  .p-settings { grid-template-columns: 210px 1fr 1fr; }
   #settings-ui { display: contents; }
 
   /* ---------- More menu ---------- */
@@ -368,6 +389,79 @@
   .saver .slim { margin-top: 16px; font-size: 18px; color: #6d6a63; }
   .saver .stouch { margin-top: 26px; font-size: 14px; color: #45423e; }
 
+  /* ---------- Sessions ---------- */
+  .p-sessions { grid-template-rows: 48px 1fr; gap: 14px; }
+  .ss-top { display: flex; align-items: center; gap: 12px; }
+  .ss-sum { display: flex; gap: 10px; flex: 1; }
+  .ss-sum span { height: 44px; padding: 0 18px; border-radius: 22px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650;
+    background: color-mix(in srgb, var(--state) 14%, var(--panel)); color: var(--state); border: 1px solid color-mix(in srgb, var(--state) 35%, var(--line)); }
+  .ss-sum span b { color: var(--text); font-size: 20px; }
+  .ss-mach { display: flex; gap: 8px; }
+  .ss-mach span { height: 40px; padding: 0 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  .ss-mach i { width: 9px; height: 9px; border-radius: 50%; background: var(--state); }
+  .ss-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 14px; min-height: 0; }
+  .sc { position: relative; overflow: hidden; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); padding: 18px 20px 16px 26px;
+    display: flex; flex-direction: column; gap: 6px; --state: var(--muted); min-height: 0; }
+  .sc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--state); }
+  .sc.working { --state: var(--clay); } .sc.needs_you { --state: var(--critical); } .sc.done { --state: var(--ok); }
+  .sc.idle { opacity: .7; }
+  .sc.needs_you { border-color: color-mix(in srgb, var(--critical) 55%, var(--line));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--critical) 16%, var(--panel)), var(--panel) 65%); animation: needpulse 1.6s steps(2) infinite; }
+  @keyframes needpulse { 50% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--critical) 45%, transparent); } }
+  .sc .st { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: var(--state); }
+  .sc .st .m { margin-left: auto; color: var(--muted); letter-spacing: .02em; text-transform: none; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  .sc .pn { font-size: 28px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 6px; }
+  .sc .ac { font-size: 17px; color: #dcd9d0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sc .ft { margin-top: auto; display: flex; gap: 14px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+  .sc .dots { display: inline-flex; gap: 3px; } .sc .dots i { width: 6px; height: 6px; background: var(--state); opacity: .25; animation: dot 1.2s steps(1) infinite; }
+  .sc .dots i:nth-child(2) { animation-delay: .4s; } .sc .dots i:nth-child(3) { animation-delay: .8s; }
+  @keyframes dot { 0%, 33% { opacity: 1; } 34%, 100% { opacity: .25; } }
+  .ss-grid.few { grid-template-rows: 1fr; grid-template-columns: repeat(var(--n), 1fr); }
+  .ss-grid.few .sc { padding: 28px 30px 24px 36px; gap: 10px; }
+  .ss-grid.few .pn { font-size: 42px; } .ss-grid.few .ac { font-size: 23px; -webkit-line-clamp: 4; }
+  .ss-grid.few .ft { font-size: 16px; flex-wrap: wrap; row-gap: 4px; padding-right: 130px; }
+  .sc .mini { display: none; }
+  .ss-grid.few .mini { display: block; position: absolute; right: 28px; bottom: 28px; width: 112px; height: 96px; }
+  .sc.working .mini { animation: hopup .6s steps(2) infinite; } .sc.needs_you .mini { animation: hopup .8s steps(2) infinite; }
+  .sc.idle .mini { opacity: .45; }
+  .sc .mini .e { transform-box: fill-box; transform-origin: center; } .sc.idle .mini .e { transform: scaleY(.25); }
+  .sc.more { align-items: center; justify-content: center; font-size: 20px; color: var(--muted); }
+  .ss-empty { grid-column: 1 / -1; grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font-size: 18px; text-align: center; }
+  .ss-empty svg { width: 140px; height: 120px; opacity: .6; }
+  .ss-empty b { color: var(--text); font-size: 26px; }
+
+  /* ---------- Alerts ---------- */
+  .alert { position: fixed; left: 24px; right: 24px; top: 84px; z-index: 95; display: none; align-items: center; gap: 24px; padding: 18px 26px;
+    border-radius: 22px; background: color-mix(in srgb, var(--state) 20%, #171615); border: 2px solid var(--state); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .alert.show { display: flex; animation: sheetIn .35s cubic-bezier(.2,.9,.25,1); }
+  .alert.needs { animation: sheetIn .35s cubic-bezier(.2,.9,.25,1), alertpulse 1.2s steps(2) infinite .35s; }
+  @keyframes alertpulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--state) 35%, transparent), 0 20px 60px rgba(0,0,0,.6); } }
+  .alert svg { width: 84px; height: 72px; flex: none; animation: hopsm .7s steps(2) infinite; }
+  @keyframes hopsm { 50% { transform: translateY(-8px); } }
+  .alert .at { flex: 1; min-width: 0; } .alert h4 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+  .alert h4 b { font-weight: 800; }
+  .alert p { font-size: 18px; color: #dcd9d0; margin-top: 6px; }
+  .alert .ax { text-align: right; font-size: 14px; color: var(--muted); line-height: 1.5; flex: none; }
+  .alert .ax b { display: block; color: var(--text); font-size: 16px; }
+
+  /* ---------- Night ---------- */
+  .night { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 92; transition: opacity 3s; }
+  body.dim .night { opacity: .6; }
+  body.dim .saver-in { opacity: .35; }
+  body.dark .night { opacity: 1; transition: none; }
+
+  /* ---------- Weather warnings ---------- */
+  .wlevel { --state: var(--minor); } .wlevel.amber { --state: var(--major); } .wlevel.red { --state: var(--critical); }
+  .wx-warns { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .wx-warn { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; background: color-mix(in srgb, var(--state) 14%, var(--panel2));
+    border: 1px solid color-mix(in srgb, var(--state) 40%, var(--line)); }
+  .wx-warn .wi { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--state); color: #141413; font-weight: 900; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .wx-warn div { min-width: 0; } .wx-warn b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wx-warn span { font-size: 13px; color: var(--muted); }
+  .wx-now.has-warn .big { margin-top: 6px; } .wx-now.has-warn .big svg { width: 88px; height: 88px; } .wx-now.has-warn .t { font-size: 78px; }
+  .wx-now.has-warn .d { margin-top: 4px; font-size: 22px; } .wx-now.has-warn .wx-next { margin-top: 10px; padding: 9px 14px; font-size: 15px; }
+  .wx-now.has-warn .wx-next svg { width: 32px; height: 32px; } .wx-now.has-warn .wx-facts div { padding: 8px 14px; } .wx-now.has-warn .wx-facts b { font-size: 18px; }
+
   /* page entrance */
   .page .rise { opacity: 0; transform: translateY(18px); }
   /* Pages off screen keep still. */
@@ -376,7 +470,7 @@
   @keyframes rise { to { opacity: 1; transform: none; } }
 
   /* ================= Tab bar ================= */
-  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 10px 24px 16px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 10px 24px 16px; }
   .tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 18px;
     background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 18px; font-weight: 650; overflow: hidden;
     transition: background .3s, color .3s, border-color .3s; }
@@ -446,6 +540,7 @@
       <div class="wxcard" id="wxcard">
         <div class="loc"><svg viewBox="0 0 12 15" fill="currentColor"><path d="M6 0a6 6 0 0 0-6 6c0 4.5 6 9 6 9s6-4.5 6-9a6 6 0 0 0-6-6zm0 8.2A2.2 2.2 0 1 1 6 3.8a2.2 2.2 0 0 1 0 4.4z"/></svg><span id="wx-loc">Weather</span></div>
         <div class="tnow" id="wx-t">–°</div><div class="wdesc" id="wx-d">Checking the sky…</div><div class="wsub" id="wx-s"></div>
+        <div class="wwarn wlevel" id="wx-w"></div>
       </div>
       <div class="hud">
         <div class="h"><div class="v" id="h-tokens">–</div><div class="k">tokens today</div></div>
@@ -461,10 +556,13 @@
           <rect x="1" y="2" width="12" height="1"/><rect x="0" y="3" width="14" height="1"/></g><g fill="#4673d0"><rect x="0" y="3" width="2" height="1"/><rect x="6" y="3" width="2" height="1"/><rect x="12" y="3" width="2" height="1"/></g>
           <rect x="7" y="4" width="1" height="5" fill="#9a968c"/><rect x="6" y="9" width="1" height="1" fill="#9a968c"/></svg>
         <div class="shiv"><svg class="critter" viewBox="0 0 14 12" aria-label="Claude">
-          <g fill="var(--clay)"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/></g>
+          <g fill="var(--clay)"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/></g>
+          <g class="arm" fill="var(--clay)"><rect x="12" y="3" width="2" height="2"/></g>
           <g class="legs-a" fill="var(--clay)"><rect x="3" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/></g>
           <g class="legs-b" fill="var(--clay)"><rect x="5" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>
           <g class="eyes" fill="#121211"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g>
+          <g class="shades"><g fill="#121211"><rect x="3" y="3" width="3" height="2"/><rect x="8" y="3" width="3" height="2"/><rect x="6" y="3" width="2" height="1"/></g>
+            <g fill="#6d6a63"><rect x="3" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/></g></g>
         </svg></div>
         <span class="spark s1" style="left:136px;top:8px;--dx:24px">✦</span>
         <span class="spark s2" style="left:8px;top:20px;--dx:-20px">✦</span>
@@ -472,6 +570,9 @@
         <span class="zzz z1" style="left:138px;top:6px">z</span><span class="zzz z2" style="left:144px;top:0">z</span><span class="zzz z3" style="left:150px;top:-6px">Z</span>
         <span class="bang" style="left:72px;top:-50px">!</span>
         <span class="heart" style="left:68px;top:-30px">♥</span>
+        <span class="conf" style="left:20px;top:-30px;--dx:-50px;color:#e8b339">✦</span><span class="conf" style="left:130px;top:-40px;--dx:40px;color:#7fa3e0;animation-delay:.3s">■</span>
+        <span class="conf" style="left:70px;top:-60px;--dx:-20px;color:#4caf7d;animation-delay:.6s">✦</span><span class="conf" style="left:150px;top:-10px;--dx:60px;color:#d97757;animation-delay:.9s">■</span>
+        <span class="conf" style="left:0;top:0;--dx:-70px;color:#e5484d;animation-delay:1.2s">♥</span><span class="conf" style="left:100px;top:-70px;--dx:20px;color:#e8b339;animation-delay:1.5s">■</span>
         </div>
       </div>
     </div>
@@ -479,6 +580,12 @@
       <section class="panel cell tile-tap rise" id="lim-five_hour" data-limit="five_hour" style="--i:1"></section>
       <section class="panel cell tile-tap rise" id="lim-seven_day" data-limit="seven_day" style="--i:2"></section>
     </div>
+  </section>
+
+  <!-- SESSIONS -->
+  <section class="page p-sessions" data-page="sessions">
+    <div class="ss-top"><div class="ss-sum" id="ss-sum"></div><div class="ss-mach" id="ss-mach"></div></div>
+    <div class="ss-grid" id="ss-grid"></div>
   </section>
 
   <!-- USAGE -->
@@ -545,12 +652,15 @@
 
 <nav class="tabbar" id="tabbar">
   <div class="tab" data-tab="home"><svg viewBox="0 0 14 12" fill="currentColor"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/><rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/><rect x="4" y="3" width="1" height="2" fill="#121211"/><rect x="9" y="3" width="1" height="2" fill="#121211"/></svg>Home<span class="pin">pinned</span><span class="prog"></span></div>
+  <div class="tab" data-tab="sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></svg>Sessions<span class="pin">pinned</span><span class="prog"></span></div>
   <div class="tab" data-tab="usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M10 20V5M15 20v-9M20 20V8"/></svg>Usage<span class="pin">pinned</span><span class="prog"></span></div>
   <div class="tab" data-tab="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>Status<span class="pin">pinned</span><span class="prog"></span></div>
   <div class="tab" data-tab="more"><span class="ti"></span><span class="tl">More</span><span class="caret">▲</span><span class="pin">pinned</span><span class="prog"></span></div>
 </nav>
 <div class="moremenu" id="moremenu"></div>
 <div class="saver" id="saver"><div class="saver-in" id="saver-in"></div></div>
+<div class="night" id="night"></div>
+<div class="alert" id="alert"></div>
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
 
 <script src="settings.js"></script>
@@ -569,10 +679,14 @@ const CHIP = { "claude.ai": "claude.ai", "Claude Console (platform.claude.com)":
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const data = { summary: null, incidents: new Map(), usage: null, news: null, weather: null };
+const data = { summary: null, incidents: new Map(), usage: null, news: null, weather: null, sessions: [], machines: [] };
 let statusOk = 0;
 // Settings from the server (config.json); the Settings page changes them.
-let cfg = { units: "metric", screensaver_minutes: 60, rotate: ["home", "usage", "status", "news", "weather"] };
+let cfg = { units: "metric", screensaver_minutes: 60, rotate: ["home", "sessions", "usage", "status", "news", "weather"],
+  alert_needs_you: true, alert_finished: 2, night_mode: "dim", night_start: "23:00", night_end: "07:00", weather_alerts: "all" };
+const CRITTER_SVG = '<svg viewBox="0 0 14 12" shape-rendering="crispEdges"><g fill="#d97757"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="1" width="2" height="2"/>'
+  + '<rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>'
+  + '<g fill="#121211"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g></svg>';
 const imperial = () => cfg.units === "imperial";
 const deg = c => c == null ? "–" : Math.round(imperial() ? c * 9 / 5 + 32 : c) + "°";
 const wind = k => imperial() ? Math.round(k / 1.609) + " mph" : Math.round(k) + " km/h";
@@ -626,7 +740,7 @@ function tick() {
   const wc = data.weather?.current;
   $("scene").classList.toggle("day", wc ? wc.is_day === 1 : d.getHours() >= 8 && d.getHours() < 17);
   if (statusOk) $("checked").textContent = "status.claude.com · checked " + ago(statusOk);
-  renderLimits(); updateMood(); renderSaver();
+  renderLimits(); renderSessions(); updateAlerts(); updateMood(); renderSaver(); nightCheck();
 }
 // Single quotes: these go inside style="..." attributes. encodeURIComponent leaves ' alone, so the SVGs use only ".
 const svgUrl = svg => `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
@@ -738,7 +852,7 @@ function renderLimits(replay) {
     const pctEl = el.querySelector(".pct");
     if (left == null) {
       pctEl.innerHTML = "No data yet"; pctEl.dataset.v = 0;
-      el.querySelector(".reset").innerHTML = "Use Claude Code<br>on your Mac";
+      el.querySelector(".reset").innerHTML = "Use Claude Code<br>on a paired computer";
       el.querySelector(".asof").textContent = "";
       continue;
     }
@@ -762,7 +876,7 @@ function renderUsage(replay) {
   countTo($("h-cost"), u.today.cost, usd);
   countTo($("h-msgs"), u.today.messages, int);
   const stale = Date.now() / 1000 - u.generated_at > 600;
-  $("wk").innerHTML = stale ? `<span class="stale">⚠ Mac offline · updated ${ago(u.generated_at * 1000)}</span>`
+  $("wk").innerHTML = stale ? `<span class="stale">⚠ No recent uploads · updated ${ago(u.generated_at * 1000)}</span>`
     : `7 days: <b>${tok(u.week.total)}</b> tokens · <b>${usd(u.week.cost)}</b>`;
   // 7-day chart
   const max = Math.max(...u.days.map(d => d.total), 1);
@@ -798,13 +912,156 @@ function renderUsage(replay) {
     setTimeout(() => $("models").querySelectorAll("i").forEach(i => i.style.width = i.dataset.w + "%"), 400);
   }
 }
-async function pollUsage() {
+// Everything from your computers (usage, sessions, which computers) comes from /api/board,
+// which holds each request until something changes, so alerts show within a second.
+let boardV = 0;
+async function pollBoard() {
   try {
-    const r = await fetch("data/usage.json", { cache: "no-store" });
-    if (!r.ok) return;
-    data.usage = await r.json();
-    renderUsage(); renderLimits(); updateMood(); buildTicker();
-  } catch (e) { console.warn("usage poll failed", e); }
+    const r = await fetch("api/board?v=" + boardV, { cache: "no-store" });
+    if (!r.ok) throw r.status;
+    const b = await r.json();
+    boardV = b.version;
+    applyBoard(b);
+  } catch (e) { console.warn("board poll failed", e); await new Promise(res => setTimeout(res, 5000)); }
+  setTimeout(pollBoard, 100);
+}
+function applyBoard(b) {
+  data.sessions = b.sessions || []; data.machines = b.machines || [];
+  if (b.usage) data.usage = b.usage;
+  renderUsage(); renderLimits(); renderSessions(); updateAlerts(); updateMood(); buildTicker();
+  settingsUI?.setBoard(b);
+}
+
+// ---------- sessions ----------
+const MINI = st => `<svg class="mini" viewBox="0 0 14 12" shape-rendering="crispEdges"><g fill="#d97757"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/>`
+  + `<rect x="12" y="${st === "needs_you" || st === "done" ? 1 : 3}" width="2" height="2"/><rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>`
+  + `<g fill="#121211" class="e"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g></svg>`;
+const STATE_NAME = { needs_you: "Needs you", working: "Working", done: "Finished", idle: "Idle" };
+const ORDER = { needs_you: 0, working: 1, done: 2, idle: 3 };
+function dur(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  if (sec < 60) return sec + " s";
+  const m = Math.round(sec / 60);
+  return m < 60 ? m + " min" : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+function liveSessions() {   // finished ones count as idle after half an hour
+  const now = Date.now() / 1000;
+  return (data.sessions || []).map(s => ({ ...s, state: s.state === "done" && now - (s.since || 0) > 1800 ? "idle" : s.state }))
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || (b.since || 0) - (a.since || 0));
+}
+const needsText = s => s.kind === "question" ? "has a question for you" : s.kind === "plan" ? "has a plan for you to review" : "needs your permission";
+function sessionLine(s) {
+  if (s.state === "needs_you") { const t = needsText(s); return esc(t[0].toUpperCase() + t.slice(1)) + (s.kind === "permission" && s.detail ? `: ${esc(s.detail)}` : ""); }
+  if (s.state === "working") return esc(s.activity || "Working");
+  if (s.state === "done") return s.kind === "error" ? "Stopped with an error" : `Finished ${ago(s.since * 1000)}${s.turn_secs ? ` · took ${dur(s.turn_secs)}` : ""}`;
+  return s.last_activity ? "Last active " + ago(s.last_activity * 1000) : "Waiting for a prompt";
+}
+function renderSessions() {
+  const ss = liveSessions(), now = Date.now() / 1000, ms = data.machines || [];
+  const count = st => ss.filter(s => s.state === st).length;
+  $("ss-sum").innerHTML = [["needs_you", "--critical", "need you", "needs you"], ["working", "--clay", "working", "working"], ["done", "--ok", "finished", "finished"], ["idle", "--muted", "idle", "idle"]]
+    .map(([st, c, many, one]) => { const n = count(st); return n ? `<span style="--state: var(${c})"><b>${n}</b>${n > 1 ? many : one}</span>` : ""; }).join("")
+    || `<span style="--state: var(--muted)">No sessions</span>`;
+  $("ss-mach").innerHTML = ms.map(m => { const age = m.seen_at ? now - m.seen_at : Infinity;
+    return `<span style="--state: var(${age < 600 ? "--ok" : age < 86400 ? "--minor" : "--critical"})"><i></i>${esc(m.name)}</span>`; }).join("");
+  let cards = ss.slice(0, 6);
+  if (ss.length > 6) cards = ss.slice(0, 5);
+  const few = ss.length > 0 && ss.length <= 3;
+  $("ss-grid").classList.toggle("few", few);
+  $("ss-grid").style.setProperty("--n", Math.max(ss.length, 1));
+  let html = cards.map(s => {
+    const t = now - (s.state === "working" && s.turn_start ? s.turn_start : s.since || now);
+    const foot = [s.state === "working" ? `for ${dur(t)}` : s.state === "needs_you" ? `waiting ${dur(t)}` : "",
+      s.tokens_today ? tok(s.tokens_today) + " tokens today" : "", s.model ? esc(s.model) : ""].filter(Boolean);
+    return `<div class="sc ${s.state}" data-sess="${esc(s.machine_id)}/${esc(s.id)}">
+      <div class="st">${s.state === "working" ? '<span class="dots"><i></i><i></i><i></i></span>' : ""}${STATE_NAME[s.state]}<span class="m">${esc(s.machine || "")}</span></div>
+      <div class="pn">${esc(s.project || "Claude Code")}</div><div class="ac">${sessionLine(s)}</div>
+      <div class="ft">${foot.map(f => `<span>${f}</span>`).join("")}</div>${few ? MINI(s.state) : ""}</div>`;
+  }).join("");
+  if (ss.length > cards.length) html += `<div class="sc more">+${ss.length - cards.length} more</div>`;
+  if (!ss.length) html = `<div class="ss-empty">${CRITTER_SVG}<b>No Claude Code sessions right now</b><span>${ms.length
+    ? `Sessions show up here while Claude Code is open on ${ms.length > 1 ? "your computers" : esc(ms[0].name)}.`
+    : "Pair a computer to see its sessions: More, Settings, Computers."}</span></div>`;
+  if ($("ss-grid").dataset.html !== html) { $("ss-grid").innerHTML = html; $("ss-grid").dataset.html = html; }
+  const tab = document.querySelector('.tab[data-tab="sessions"]'), n = count("needs_you");
+  if ((tab.querySelector(".badge")?.textContent || "") !== (n ? String(n) : "")) {
+    tab.querySelector(".badge")?.remove();
+    if (n) tab.insertAdjacentHTML("beforeend", `<span class="badge" style="--state: var(--critical)">${n}</span>`);
+  }
+}
+function showSession(key) {
+  const s = liveSessions().find(x => `${x.machine_id}/${x.id}` === key); if (!s) return;
+  const c = { needs_you: "--critical", working: "--clay", done: "--ok" }[s.state] || "--muted";
+  const row = (k, v) => v ? `<div class="row"><span>${k}</span><span>${v}</span></div>` : "";
+  openSheet(c, `<h3>${esc(s.project || "Claude Code")}</h3>
+    <div class="meta"><span class="pill" style="--state: var(${c})">${STATE_NAME[s.state]}</span>On ${esc(s.machine || "your computer")}</div>
+    <div class="scroll"><div class="desc">${sessionLine(s)}</div>
+      ${row("Since", s.since ? esc(fmtTime(s.since * 1000)) : "")}${row("This reply so far", s.state === "working" && s.turn_start ? dur(Date.now() / 1000 - s.turn_start) : "")}
+      ${row("Last reply took", s.state !== "working" && s.turn_secs ? dur(s.turn_secs) : "")}${row("Tokens today", s.tokens_today ? tok(s.tokens_today) : "")}
+      ${row("Model", esc(s.model || ""))}${row("Session", esc(String(s.id).slice(0, 8)))}
+      <div class="desc" style="color: var(--muted); font-size: 14px; margin-top: 12px">Answer it on ${esc(s.machine || "the computer")}. The board only shows what Claude Code is doing; it can't approve anything.</div></div>`);
+}
+
+// ---------- alerts: a session needs you, or a long task finished ----------
+const dismissed = new Set();
+let alertKey = null, alertHtml = "";
+function currentAlerts() {
+  const now = Date.now() / 1000, out = [];
+  for (const s of liveSessions()) {
+    const where = esc(s.machine || "your computer");
+    if (s.state === "needs_you" && cfg.alert_needs_you && now - (s.since || now) >= 10)
+      out.push({ key: `n/${s.machine_id}/${s.id}/${s.since}`, needs: true, c: "--critical",
+        h: `<b>${esc(s.project)}</b> ${esc(needsText(s))}`, p: `On ${where}${s.kind === "permission" && s.detail ? " · " + esc(s.detail) : ""}` });
+    else if (s.state === "done" && s.kind !== "error" && cfg.alert_finished && (s.turn_secs || 0) >= cfg.alert_finished * 60 && now - (s.since || 0) < 600)
+      out.push({ key: `d/${s.machine_id}/${s.id}/${s.since}`, c: "--ok",
+        h: `<b>${esc(s.project)}</b> is done`, p: `On ${where} · took ${dur(s.turn_secs)}` });
+  }
+  if (params.has("alert") && !out.length && !dismissed.has("test"))   // ?alert=1 shows a sample, for testing
+    out.push({ key: "test", needs: true, c: "--critical", h: "<b>claude-board</b> needs your permission", p: "On MacBook Pro · Run the tests" });
+  return out.filter(a => !dismissed.has(a.key));
+}
+function updateAlerts() {
+  const list = currentAlerts(), a = list[0], box = $("alert");
+  if (!a) {
+    if (alertKey) { alertKey = null; alertHtml = ""; box.className = "alert"; nightCheck(); }
+    return;
+  }
+  if (a.key !== alertKey) {
+    alertKey = a.key;
+    if (saverOn) stopSaver();
+    box.style.setProperty("--state", `var(${a.c})`);
+    box.className = "alert show" + (a.needs ? " needs" : "");
+    nightCheck();
+  }
+  const html = `${CRITTER_SVG}<div class="at"><h4>${a.h}</h4><p>${a.p}</p></div><div class="ax"><b>Tap to dismiss</b>${list.length > 1 ? `${list.length - 1} more after this` : ""}</div>`;
+  if (html !== alertHtml) { box.innerHTML = html; alertHtml = html; }
+}
+function dismissAlert() {
+  if (alertKey) dismissed.add(alertKey);
+  updateAlerts();
+  goPage("sessions", true);
+}
+
+// ---------- night ----------
+let screenOff = false;
+const minutes = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
+function nightTime() {   // within the night hours, whatever the night mode
+  if (params.has("night")) return true;
+  const d = new Date(), t = d.getHours() * 60 + d.getMinutes(), a = minutes(cfg.night_start), b = minutes(cfg.night_end);
+  return a <= b ? t >= a && t < b : t >= a || t < b;
+}
+const nightOn = () => (cfg.night_mode !== "off" || params.has("night")) && nightTime();
+function nightCheck() {
+  const night = nightOn();
+  document.body.classList.toggle("dim", night);
+  // Screen off: at night, while the screensaver is up and nothing needs you.
+  const off = night && cfg.night_mode === "sleep" && saverOn && !alertKey;
+  if (off !== screenOff) setScreen(!off);
+}
+function setScreen(on) {
+  screenOff = !on;
+  document.body.classList.toggle("dark", screenOff);   // black, even where the display can't switch off
+  fetch("api/screen", { method: "POST", headers: { "X-Board": "1", "Content-Type": "application/json" }, body: JSON.stringify({ on }) }).catch(() => {});
 }
 
 // ---------- weather ----------
@@ -833,6 +1090,11 @@ function renderWeather() {
   scene.classList.toggle("grey", ["cloudy", "fog", "rain", "snow", "storm"].includes(info.k));
   scene.classList.toggle("wet", info.k === "rain" || info.k === "storm");
   scene.classList.toggle("cold", temp <= 1 || info.k === "snow");
+  scene.classList.toggle("shady", params.has("shades") || (["clear", "partly"].includes(info.k) && cur.is_day === 1 && temp >= 20));
+  scene.classList.toggle("windy", params.has("windy") || (cur.wind_gusts_10m || 0) >= 45);
+  const wa = wxAlerts()[0], ww = $("wx-w");
+  ww.className = "wwarn wlevel " + (wa?.level || "");
+  ww.innerHTML = wa ? `⚠ ${esc(wa.title)}` : "";
   $("wx-loc").textContent = w.location?.name || "";
   $("wx-t").textContent = deg(cur.temperature_2m);
   $("wx-d").textContent = info.t;
@@ -926,8 +1188,35 @@ function wxOutlook(w) {   // one line about the next 24 hours
   }
   return text ? `<div class="wx-next">${wxIcon(icon, 1)}<span>${text}</span></div>` : "";
 }
+const LEVEL = { red: "--critical", amber: "--major", yellow: "--minor" };
+function wxAlerts() {
+  const a = data.weather?.alerts || [];
+  return cfg.weather_alerts === "off" ? [] : cfg.weather_alerts === "official" ? a.filter(x => x.source === "official") : a;
+}
+function alertText(a) {   // forecast alerts in the board's units
+  const inch = v => (v / 25.4).toFixed(1) + " in";
+  if (a.gust != null) return "Gusts up to " + wind(a.gust);
+  if (a.mm != null) return `About ${imperial() ? inch(a.mm) : Math.round(a.mm) + " mm"} in the next 24 hours`;
+  if (a.cm != null) return `About ${imperial() ? inch(a.cm * 10) : Math.round(a.cm) + " cm"} in the next 24 hours`;
+  if (a.temp != null) return (a.kind === "heat" ? "Up to " : "Down to ") + deg(a.temp);
+  return a.text || "";
+}
+function whenRange(a) {
+  const f = t => new Date(t).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const from = a.start && new Date(a.start) > Date.now() ? "From " + f(a.start) : "Now";
+  return from + (a.end ? " until " + f(a.end) : "");
+}
+function showWxAlert(i) {
+  const a = wxAlerts()[i]; if (!a) return;
+  openSheet(LEVEL[a.level] || "--minor", `<h3>${esc(a.title)}</h3>
+    <div class="meta"><span class="pill" style="--state: var(${LEVEL[a.level] || "--minor"})">${a.source === "official" ? "Official warning" : "Forecast"}</span>${esc(whenRange(a))}</div>
+    <div class="scroll"><div class="desc">${esc(alertText(a))}</div>
+    <div class="desc" style="color: var(--muted); font-size: 15px">${a.source === "official" ? "From " + esc(a.from) + "." : "Worked out from the Open-Meteo forecast for " + esc(data.weather?.location?.name || "here") + ". Not an official warning."}</div></div>`);
+}
 function renderWeatherPage() {
   const w = data.weather, cur = w?.current; if (!cur) return;
+  const warns = wxAlerts().slice(0, 2);
+  $("wxnow").classList.toggle("has-warn", warns.length > 0);
   const info = wxInfo(cur.weather_code), d0 = w.daily || {};
   const color = { clear: "#e8a04a", partly: "#e8a04a", rain: "#7fa3e0", storm: "#e8b339", snow: "#c9c5bb" }[info.k] || "#9a968c";
   const fact = (v, k) => `<div><b>${v}</b><span>${k}</span></div>`;
@@ -936,6 +1225,8 @@ function renderWeatherPage() {
     <div class="big">${wxIcon(cur.weather_code, cur.is_day)}<div class="t">${deg(cur.temperature_2m)}</div></div>
     <div class="d">${esc(info.t)}</div>
     <div class="f">Feels like ${deg(cur.apparent_temperature)}${d0.temperature_2m_max != null ? ` · High ${deg(d0.temperature_2m_max)} · Low ${deg(d0.temperature_2m_min)}` : ""}</div>
+    ${warns.length ? `<div class="wx-warns">${warns.map((a, i) => `<div class="wx-warn wlevel ${a.level} tile-tap" data-wxa="${i}"><span class="wi">!</span>
+      <div><b>${esc(a.title)}</b><span>${a.source === "official" ? "" : "Forecast · "}${esc(whenRange(a))}</span></div></div>`).join("")}</div>` : ""}
     ${wxOutlook(w)}
     <div class="wx-facts">${fact(wind(cur.wind_speed_10m), "Wind")}${fact(cur.relative_humidity_2m != null ? cur.relative_humidity_2m + "%" : "–", "Humidity")}
       ${fact(d0.precipitation_probability_max != null ? d0.precipitation_probability_max + "%" : "–", "Chance of rain")}
@@ -966,24 +1257,45 @@ function renderWeatherPage() {
 let lastMood = "";
 function updateMood() {
   const u = data.usage, s = data.summary, scene = $("scene");
-  const now = Date.now(), hour = new Date().getHours();
+  const now = Date.now();
   const idleMin = u?.last_activity ? (now / 1000 - u.last_activity) / 60 : Infinity;
   const lows = ["five_hour", "seven_day"].map(k => [k, limitLeft(k)]).filter(([, l]) => l.left != null && !l.reset && l.left <= 10);
   const bad = s && ["major", "critical"].includes(s.status.indicator);
+  const ss = liveSessions(), nowS = now / 1000;
+  const needs = ss.filter(x => x.state === "needs_you" && nowS - (x.since || nowS) >= 10);
+  const working = ss.filter(x => x.state === "working");
+  const fresh = ss.find(x => x.state === "done" && x.kind !== "error" && (x.turn_secs || 0) >= 60 && nowS - x.since < 120);
+  const warn = wxAlerts().find(a => a.source === "official") || wxAlerts().find(a => a.level !== "yellow");
   let mood, text;
-  if (bad) { mood = "worried"; text = `Uh oh. <b>${esc(s.status.description)}</b><span class="sub">Check the Status tab for details.</span>`; }
+  scene.classList.toggle("busy", working.length > 1);
+  if (needs.length && cfg.alert_needs_you) {
+    const n = needs[0];
+    mood = "alert"; text = `Psst! <b>${esc(n.project)}</b> ${esc(needsText(n))}.<span class="sub">On ${esc(n.machine || "your computer")}${needs.length > 1 ? ` · ${needs.length - 1} more waiting` : ""}</span>`;
+  }
+  else if (bad) { mood = "worried"; text = `Uh oh. <b>${esc(s.status.description)}</b><span class="sub">Check the Status tab for details.</span>`; }
   else if (lows.length) {
     const [k, l] = lows[0];
     mood = "worried"; text = `Only <b>${Math.round(l.left)}%</b> of ${k === "five_hour" ? "this session" : "this week"} left!<span class="sub">Resets in ${until(l.w.resets_at)}</span>`;
   }
+  else if (fresh) {
+    mood = "celebrate"; text = `Done! <b>${esc(fresh.project)}</b> is finished.<span class="sub">Took ${dur(fresh.turn_secs)} on ${esc(fresh.machine || "your computer")}</span>`;
+  }
+  else if (working.length > 1) {
+    mood = "working"; text = `Juggling <b>${working.length}</b> sessions…<span class="sub">${esc(working.slice(0, 3).map(x => x.project).join(", "))}</span>`;
+  }
+  else if (working.length === 1) {
+    const w = working[0];
+    mood = "working"; text = `Working on <b>${esc(w.project)}</b>…<span class="sub">${esc(w.activity || "Thinking")}${u ? " · " + tok(u.today.total) + " tokens today" : ""}</span>`;
+  }
   else if (u && (u.active_sessions > 0 || idleMin < 5)) {
     mood = "working"; text = `Working away… <b>${tok(u.today.total)}</b> tokens today<span class="sub">${u.active_sessions || 1} active session${u.active_sessions > 1 ? "s" : ""}${u.last_model ? " · " + esc(u.last_model) : ""}</span>`;
   }
-  else if (idleMin > 60 || hour >= 23 || hour < 7) {
+  else if (idleMin > 60 || nightTime()) {
     mood = "sleep"; text = `Zzz…<span class="sub">${u?.last_activity ? "Last coding " + ago(u.last_activity * 1000) : "Nothing to do yet"}</span>`;
   }
   else {
-    mood = "idle"; text = s && s.status.indicator !== "none" ? `Mostly fine out there.<span class="sub">${esc(s.status.description)}</span>`
+    mood = "idle"; text = warn ? `Heads up: <b>${esc(warn.title)}</b>.<span class="sub">${esc(whenRange(warn))}</span>`
+      : s && s.status.indicator !== "none" ? `Mostly fine out there.<span class="sub">${esc(s.status.description)}</span>`
       : `All quiet. <b>${u ? usd(u.today.cost) : "–"}</b> of Claude today.<span class="sub">${wxLine() || "Ready when you are."}</span>`;
   }
   scene.dataset.mood = mood;
@@ -1039,9 +1351,16 @@ function buildTicker() {
   if (u) {
     const stale = Date.now() / 1000 - u.generated_at > 600;
     t.push({ tag: "Today", c: stale ? "--minor" : "--clay", go: "usage",
-      h: stale ? `Mac offline · usage last updated ${ago(u.generated_at * 1000)}`
+      h: stale ? `No recent uploads from your computers · usage last updated ${ago(u.generated_at * 1000)}`
         : `<b>${tok(u.today.total)}</b> tokens · <b>${usd(u.today.cost)}</b> at API prices · ${int(u.today.messages)} responses` });
   }
+  const ss = liveSessions(), busy = ss.filter(x => x.state === "working"), waiting = ss.filter(x => x.state === "needs_you");
+  if (waiting.length) t.unshift({ tag: "Needs you", c: "--critical", go: "sessions",
+    h: `<b>${esc(waiting[0].project)}</b> ${esc(needsText(waiting[0]))} · on ${esc(waiting[0].machine || "your computer")}` });
+  if (busy.length) t.push({ tag: "Sessions", c: "--clay", go: "sessions",
+    h: busy.length === 1 ? `<b>${esc(busy[0].project)}</b> · ${esc(busy[0].activity || "Working")}` : `<b>${busy.length} sessions</b> working · ${esc(busy.map(x => x.project).slice(0, 3).join(", "))}` });
+  wxAlerts().slice(0, 3).forEach(a => t.push({ tag: a.source === "official" ? "Warning" : "Forecast", c: LEVEL[a.level] || "--minor", go: "weather",
+    h: `<b>${esc(a.title)}</b> · ${esc(whenRange(a))}${a.source === "forecast" ? " · " + esc(alertText(a)) : ""}` }));
   if (data.weather?.current) {
     const dl = data.weather.daily || {};
     t.push({ tag: "Weather", c: "--maint", go: "weather", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${deg(dl.temperature_2m_max)}, low ${deg(dl.temperature_2m_min)}` : ""}` });
@@ -1065,8 +1384,8 @@ function nextTick() {
 }
 
 // ---------- pages ----------
-const PAGES = ["home", "usage", "status", "news", "weather", "settings"];   // order on the track
-const SWIPE = ["home", "usage", "status", "news", "weather"];
+const PAGES = ["home", "sessions", "usage", "status", "news", "weather", "settings"];   // order on the track
+const SWIPE = ["home", "sessions", "usage", "status", "news", "weather"];
 const MORE = { news: "News", weather: "Weather", settings: "Settings" };      // under the More tab
 const ICONS = {
   news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg>',
@@ -1074,11 +1393,12 @@ const ICONS = {
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
 };
-const PAGE_MS = { home: 40000, usage: 20000, status: 20000, news: 25000, weather: 25000 };
+const PAGE_MS = { home: 40000, sessions: 20000, usage: 20000, status: 20000, news: 25000, weather: 25000 };
 const PIN_MS = 120000;
 let page = null, pageTimer;
 function nextPage() {
-  const list = cfg.rotate.filter(p => PAGE_MS[p]);
+  const busy = liveSessions().some(s => s.state !== "idle");   // Sessions only comes round when something's going on
+  const list = cfg.rotate.filter(p => PAGE_MS[p] && (p !== "sessions" || busy || p === page));
   return list.length ? list[(list.indexOf(page) + 1) % list.length] : "home";
 }
 function goPage(p, user) {
@@ -1123,7 +1443,8 @@ let settingsUI = null;
 function applySettings(s) {
   const unitsChanged = s.units !== cfg.units;
   cfg = { ...cfg, ...s };
-  if (unitsChanged) { renderWeather(); renderWeatherPage(); updateMood(); buildTicker(); }
+  if (unitsChanged || s.weather_alerts !== undefined) { renderWeather(); renderWeatherPage(); updateMood(); buildTicker(); }
+  renderSessions(); updateAlerts(); nightCheck();
   if (data.weather?.location && (s.location?.lat !== data.weather.location.lat || s.location?.lon !== data.weather.location.lon))
     setTimeout(pollWeather, 3000);   // the server fetches the new place's weather straight away
 }
@@ -1136,9 +1457,9 @@ async function pollSettings() {
 let lastTouch = Date.now(), saverOn = false, saverMove;
 const agentsActive = () => { const u = data.usage; return !!u && (u.active_sessions > 0 || Date.now() / 1000 - (u.last_activity || 0) < 300); };
 function checkSaver() {
-  const mins = cfg.screensaver_minutes;
-  if (!saverOn && (params.has("saver") || (mins && !params.has("hold") && !agentsActive() && Date.now() - lastTouch > mins * 60000))) startSaver();
-  else if (saverOn && agentsActive() && !params.has("saver")) stopSaver();
+  const night = nightOn(), mins = night ? 5 : cfg.screensaver_minutes;   // at night: soon, even with Claude Code busy
+  if (!saverOn && !alertKey && (params.has("saver") || (mins && !params.has("hold") && (night || !agentsActive()) && Date.now() - lastTouch > mins * 60000))) startSaver();
+  else if (saverOn && agentsActive() && !night && !params.has("saver")) stopSaver();
 }
 function startSaver() {
   saverOn = true;
@@ -1147,12 +1468,14 @@ function startSaver() {
   document.body.classList.add("saving");
   renderSaver(); moveSaver();
   saverMove = setInterval(moveSaver, 60_000);
+  nightCheck();
 }
 function stopSaver() {
   saverOn = false; lastTouch = Date.now();
   clearInterval(saverMove);
   document.body.classList.remove("saving");
   page = null; goPage("home"); nextTick();
+  nightCheck();
 }
 function moveSaver() {   // drift so nothing stays on the same pixels
   const el = $("saver-in");
@@ -1233,7 +1556,7 @@ function showNews(n) {
 function showUsage() {
   const u = data.usage; if (!u) return;
   const models = list => list.map(m => `<div class="row"><span>${esc(m.model)}</span><span>${tok(m.tokens)} · ${usd(m.cost)}</span></div>`).join("");
-  openSheet("--clay", `<h3>Claude Code usage</h3><div class="meta">From your Mac's Claude Code logs · updated ${ago(u.generated_at * 1000)}</div>
+  openSheet("--clay", `<h3>Claude Code usage</h3><div class="meta">From Claude Code's logs on your computers · updated ${ago(u.generated_at * 1000)}</div>
     <div class="scroll">
       <div class="section">Today by model</div>${models(u.today.models) || '<div class="desc">Nothing yet today.</div>'}
       <div class="section">Token mix today</div>
@@ -1251,7 +1574,7 @@ function showLimit(key) {
   const w = data.usage?.plan?.rate_limits?.[key];
   const body = w ? `<div class="desc">${Math.round(w.used_percentage)}% used, resets ${esc(fmtTime(w.resets_at * 1000))} (in ${until(w.resets_at)}).</div>` : "";
   openSheet("--clay", `<h3>${LIMIT_NAMES[key]}</h3><div class="meta">Claude plan usage limit</div><div class="scroll">${body}
-    <div class="desc">Claude Code on your Mac reports these numbers after each response, through its status line. If you haven't used Claude Code recently they can be out of date; the time in the corner of each box shows how old they are.</div></div>`);
+    <div class="desc">Claude Code reports these numbers after each response, through its status line. If you haven't used Claude Code recently they can be out of date; the time in the corner of each box shows how old they are.</div></div>`);
 }
 function actOn(it) {
   if (!it) return;
@@ -1265,8 +1588,10 @@ function actOn(it) {
 let downX = null, downY = null, swiped = false, waking = false;
 document.addEventListener("pointerdown", e => {
   lastTouch = Date.now();
-  if (saverOn) { waking = true; stopSaver(); return; }   // the touch that wakes the screen does nothing else
-  if (page && !e.target.closest(".tab, .moremenu, #ticker")) goPage(page, true);   // touching a page keeps it up for 2 minutes
+  // The touch that wakes the screen does nothing else. Its click may never come (what was
+  // touched has gone), so the guard clears itself.
+  if (saverOn) { waking = true; setTimeout(() => waking = false, 700); stopSaver(); return; }
+  if (page && !e.target.closest(".tab, .moremenu, #ticker, #alert")) goPage(page, true);   // touching a page keeps it up for 2 minutes
   downX = e.clientX; downY = e.clientY; swiped = false;
   const r = document.createElement("div");
   r.className = "ripple"; r.style.left = e.clientX + "px"; r.style.top = e.clientY + "px";
@@ -1286,6 +1611,7 @@ document.addEventListener("click", e => {
   if (swiped) { swiped = false; return; }
   if (waking) { waking = false; return; }
   const t = e.target;
+  if (t.closest("#alert")) return dismissAlert();
   if (t.closest("#settings-ui, .osk")) return;   // settings.js handles its own taps
   if ($("moremenu").classList.contains("open")) {
     const m = t.closest("[data-more]");
@@ -1308,6 +1634,8 @@ document.addEventListener("click", e => {
   if ((el = t.closest("[data-rel]"))) return showRelease(+el.dataset.rel);
   if ((el = t.closest("[data-news]"))) return showNews(+el.dataset.news);
   if ((el = t.closest("[data-limit]"))) return showLimit(el.dataset.limit);
+  if ((el = t.closest("[data-sess]"))) return showSession(el.dataset.sess);
+  if ((el = t.closest("[data-wxa]"))) return showWxAlert(+el.dataset.wxa);
   if (t.closest("[data-usage]")) return showUsage();
   if (t.closest("#hero")) return goPage("status", true);
   if (t.closest("#scene")) { const s = $("scene"); s.classList.remove("jump"); void s.offsetWidth; s.classList.add("jump");
@@ -1319,13 +1647,13 @@ let refreshing = false;
 async function refreshNow() {
   if (refreshing) return;
   refreshing = true; document.body.classList.add("refreshing");
-  await Promise.all([pollStatus(), pollUsage(), pollNews(), new Promise(r => setTimeout(r, 600))]);
+  await Promise.all([pollStatus(), pollNews(), pollWeather(), new Promise(r => setTimeout(r, 600))]);
   document.body.classList.remove("refreshing"); refreshing = false;
 }
 
 // ---------- start ----------
 settingsUI = BoardSettings($("settings-ui"), {
-  osk: true, onChange: applySettings, onActivity: () => { lastTouch = Date.now(); },
+  osk: true, nav: true, onChange: applySettings, onActivity: () => { lastTouch = Date.now(); },
   extraChecks: () => [statusOk ? ["ok", "Claude status page", `Checked ${ago(statusOk)}.`]
     : ["warn", "Claude status page", "Not reached yet.", "The Pi fetches status.claude.com itself. Check its internet connection."]],
 });
@@ -1334,11 +1662,7 @@ pollSettings(); setInterval(pollSettings, 30_000);
 setInterval(checkSaver, 15_000); if (params.has("saver")) setTimeout(checkSaver, 3000);
 tick(); setInterval(tick, 10_000);
 pollStatus(); setInterval(pollStatus, 60_000);
-(async function usageLoop() {
-  await pollUsage();
-  const u = data.usage, active = u && (u.active_sessions > 0 || Date.now() / 1000 - (u.last_activity || 0) < 300);
-  setTimeout(usageLoop, active ? 10_000 : 30_000);
-})();
+pollBoard();
 pollNews(); setInterval(pollNews, 300_000);
 pollWeather(); setInterval(pollWeather, 300_000);
 setInterval(buildTicker, 60_000);

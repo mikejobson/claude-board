@@ -1,39 +1,115 @@
 #!/bin/bash
-# Set up Claude Board: this Mac, and the Pi over ssh.
+# Set up Claude Board on this computer (macOS or Linux), and on the Pi.
 #
-#   ./install.sh pi@claude-board.local              everything, Mac and Pi
-#   ./install.sh pi@claude-board.local --mac-only   just this Mac
+#   ./install.sh pi@claude-board.local     Install or update the board on the Pi over ssh,
+#                                          then set up this computer and pair it with the board.
+#   ./install.sh --pair claude-board.local Set up this computer and pair it with a board that's
+#                                          already running. The board shows the code: More,
+#                                          Settings, Computers, Pair a computer. No ssh needed,
+#                                          so use this for your other computers. Any address
+#                                          works: .local name, IP address, Tailscale name.
+#   ./install.sh --uninstall               Remove Claude Board from this computer.
 #
-# On the Mac: installs into ~/.claude-board, creates an upload key there, runs
-# the collector every 2 minutes with launchd, and adds the status line to
-# Claude Code if you don't already have one.
-# On the Pi (one ssh login, which may ask for the Pi's password): installs the
-# board and kiosk, allows the upload key, and starts the board on the screen.
-# Safe to run again.
+#   --name "Studio"                        How this computer is named on the board
+#                                          (default: its computer name).
+#
+# On this computer it installs into ~/.claude-board, runs the collector every
+# 2 minutes, and adds a status line (plan limits) and hooks (session alerts) to
+# Claude Code. Safe to run again.
 set -euo pipefail
 
-HOST="${1:-}"
-case "$HOST" in ""|-*) sed -n '2,13p' "$0"; exit 1 ;; esac
-MAC_ONLY=0
-[ "${2:-}" = "--mac-only" ] && MAC_ONLY=1
+usage() { sed -n '2,19p' "$0"; exit 1; }
+HOST="" PAIR="" NAME="" UNINSTALL=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --pair) PAIR="${2:-}"; [ -n "$PAIR" ] || usage; shift 2 ;;
+        --name) NAME="${2:-}"; shift 2 ;;
+        --uninstall) UNINSTALL=1; shift ;;
+        -h|--help) usage ;;
+        -*) echo "Unknown option: $1" >&2; usage ;;
+        *) HOST="$1"; shift ;;
+    esac
+done
+[ -n "$HOST$PAIR" ] || [ "$UNINSTALL" = 1 ] || usage
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BOARD="$HOME/.claude-board"
-PLIST="$HOME/Library/LaunchAgents/local.claude-board.plist"
-PY=/usr/bin/python3
+OS="$(uname -s)"
+if [ "$OS" = Darwin ]; then PY=/usr/bin/python3; else PY="$(command -v python3 || true)"; fi
+[ -n "$PY" ] && [ -x "$PY" ] || { echo "Needs python3." >&2; exit 1; }
 SETTINGS="$HOME/.claude/settings.json"
+PLIST="$HOME/Library/LaunchAgents/local.claude-board.plist"
+UNIT_DIR="$HOME/.config/systemd/user"
 
-mkdir -p "$BOARD" "$(dirname "$PLIST")"
-cp "$HERE/collect.py" "$HERE/statusline.py" "$BOARD/"
-chmod +x "$BOARD/collect.py" "$BOARD/statusline.py"
-printf '{\n  "host": "%s"\n}\n' "$HOST" > "$BOARD/config.json"
+# Claude Code's settings: add (or, with "remove", take out) our status line and hooks.
+claude_settings() {
+    "$PY" - "$SETTINGS" "$PY $BOARD/statusline.py" "$PY $BOARD/hook.py" "$1" <<'EOF'
+import json, os, shutil, sys
+path, status_cmd, hook_cmd, action = sys.argv[1:5]
+try:
+    settings = json.load(open(path))
+except FileNotFoundError:
+    settings = {}
+before = json.dumps(settings, sort_keys=True)
+ours = lambda h: ".claude-board/hook.py" in json.dumps(h)
+hooks = settings.get("hooks") or {}
+for event in list(hooks):  # take out our old entries, keep everyone else's
+    kept = [m for m in hooks[event] if not ours(m)]
+    if kept: hooks[event] = kept
+    else: del hooks[event]
+current = settings.get("statusLine")
+if action == "remove":
+    if current and ".claude-board/statusline.py" in json.dumps(current):
+        del settings["statusLine"]
+else:
+    entry = lambda: [{"type": "command", "command": hook_cmd, "async": True, "timeout": 10}]
+    for event in ("SessionStart", "SessionEnd", "UserPromptSubmit", "Stop", "Notification", "PermissionRequest"):
+        hooks.setdefault(event, []).append({"hooks": entry()})
+    for event in ("PreToolUse", "PostToolUse"):
+        hooks.setdefault(event, []).append({"matcher": "*", "hooks": entry()})
+    if current and "statusline.py" not in json.dumps(current):
+        print("Claude Code already has a status line, so it was left alone. To record plan limits,")
+        print("have it pass its input to:", status_cmd, "(see docs/setup.md).")
+    else:
+        settings["statusLine"] = {"type": "command", "command": status_cmd}
+if hooks: settings["hooks"] = hooks
+else: settings.pop("hooks", None)
+if json.dumps(settings, sort_keys=True) != before:
+    if os.path.exists(path):
+        shutil.copy(path, path + ".claude-board.bak")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(settings, f, indent=2); f.write("\n")
+    os.replace(path + ".tmp", path)
+    print(("Took Claude Board out of " if action == "remove" else "Added Claude Board's status line and hooks to ") + path)
+EOF
+}
 
-if [ ! -f "$BOARD/push_key" ]; then
-    ssh-keygen -q -t ed25519 -N '' -C claude-board-push -f "$BOARD/push_key"
-    echo "Created the upload key $BOARD/push_key"
+if [ "$UNINSTALL" = 1 ]; then
+    if [ "$OS" = Darwin ]; then
+        launchctl bootout "gui/$(id -u)/local.claude-board" 2>/dev/null || true
+        rm -f "$PLIST"
+    elif [ -f "$UNIT_DIR/claude-board.timer" ]; then
+        systemctl --user disable --now claude-board.timer 2>/dev/null || true
+        rm -f "$UNIT_DIR/claude-board.timer" "$UNIT_DIR/claude-board.service"
+        systemctl --user daemon-reload 2>/dev/null || true
+    fi
+    [ -f "$SETTINGS" ] && claude_settings remove
+    rm -rf "$BOARD"
+    echo "Removed Claude Board from this computer. To take it off the board too: More, Settings, Computers."
+    exit 0
 fi
 
-cat > "$PLIST" <<EOF
+mkdir -p "$BOARD"
+chmod 700 "$BOARD"
+cp "$HERE/collect.py" "$HERE/statusline.py" "$HERE/board.py" "$HERE/hook.py" "$BOARD/"
+chmod +x "$BOARD"/*.py
+rm -f "$BOARD/push_key" "$BOARD/push_key.pub"   # the old ssh upload key, no longer used
+[ -n "$NAME" ] || NAME="$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import board; print(board.computer_name())' "$BOARD")"
+
+if [ "$OS" = Darwin ]; then
+    mkdir -p "$(dirname "$PLIST")"
+    cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -48,58 +124,73 @@ cat > "$PLIST" <<EOF
 </dict>
 </plist>
 EOF
-launchctl bootout "gui/$(id -u)/local.claude-board" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Collector scheduled every 2 minutes (LaunchAgent local.claude-board)"
+    launchctl bootout "gui/$(id -u)/local.claude-board" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    echo "Collector scheduled every 2 minutes (LaunchAgent local.claude-board)"
+elif systemctl --user show-environment >/dev/null 2>&1; then
+    mkdir -p "$UNIT_DIR"
+    cat > "$UNIT_DIR/claude-board.service" <<EOF
+[Unit]
+Description=Claude Board collector
 
-"$PY" - "$SETTINGS" "$PY $BOARD/statusline.py" <<'EOF'
-import json, os, shutil, sys
-path, command = sys.argv[1], sys.argv[2]
-try:
-    settings = json.load(open(path))
-except FileNotFoundError:
-    settings = {}
-current = settings.get("statusLine")
-if current and "statusline.py" not in json.dumps(current):
-    print("Claude Code already has a status line, so it was left alone. To record plan limits,")
-    print("have it pass its input to:", command, "(see docs/setup.md).")
-else:
-    if os.path.exists(path):
-        shutil.copy(path, path + ".claude-board.bak")
-    settings["statusLine"] = {"type": "command", "command": command}
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w") as f:
-        json.dump(settings, f, indent=2); f.write("\n")
-    os.replace(path + ".tmp", path)
-    print("Added the Claude Board status line to", path)
+[Service]
+Type=oneshot
+ExecStart=$PY $BOARD/collect.py
+StandardOutput=append:$BOARD/collect.log
+StandardError=append:$BOARD/collect.log
 EOF
+    cat > "$UNIT_DIR/claude-board.timer" <<EOF
+[Unit]
+Description=Run the Claude Board collector every 2 minutes
 
-PUB="$(cat "$BOARD/push_key.pub")"
-if [ "$MAC_ONLY" = 1 ]; then
-    cat <<EOF
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
 
-Last step: let this Mac upload to the Pi. On the Pi, from the repo, run:
-
-  ./pi/install.sh --push-key "$PUB"
-
-That key can only replace the board's usage file. Nothing else.
+[Install]
+WantedBy=timers.target
 EOF
-    exit 0
+    systemctl --user daemon-reload
+    systemctl --user enable --now claude-board.timer >/dev/null
+    echo "Collector scheduled every 2 minutes (systemd user timer claude-board.timer)"
+else
+    echo "No launchd or systemd user session here. Run $PY $BOARD/collect.py every 2 minutes"
+    echo "some other way, such as cron:  */2 * * * * $PY $BOARD/collect.py >> $BOARD/collect.log 2>&1"
+fi
+
+claude_settings add
+
+if [ -n "$HOST" ]; then
+    echo
+    echo "Installing on $HOST over ssh (it may ask for the Pi's password)..."
+    ID="$("$PY" -c 'import json,sys; print((json.load(open(sys.argv[1])).get("board") or {}).get("id",""))' "$BOARD/config.json" 2>/dev/null || true)"
+    if [ "$OS" = Darwin ]; then TARFLAGS="--no-xattrs --no-mac-metadata"; else TARFLAGS=""; fi
+    OUT="$(mktemp)"
+    # Send the pi/ folder and run its installer in one ssh session. That also pairs this
+    # computer: a line of its output carries the key, which goes into config.json, not onto the screen.
+    # shellcheck disable=SC2086
+    COPYFILE_DISABLE=1 tar $TARFLAGS -C "$HERE/.." -czf - pi \
+        | ssh "$HOST" "set -e; d=\$(mktemp -d); tar -xzf - -C \"\$d\"; bash \"\$d/pi/install.sh\" --start --computer $(printf %q "$NAME") --computer-id '$ID' --platform $OS; rm -rf \"\$d\"" \
+        | tee "$OUT" | { grep -v '^CLAUDE_BOARD_PAIRED ' || true; }
+    PAIRED="$(grep '^CLAUDE_BOARD_PAIRED ' "$OUT" | cut -d' ' -f2- || true)"
+    rm -f "$OUT"
+    [ -n "$PAIRED" ] || { echo "The Pi didn't pair this computer; see the messages above." >&2; exit 1; }
+    printf '%s' "$PAIRED" | "$PY" "$BOARD/board.py" save-pairing "$HOST" "$NAME"
+    echo "Paired $NAME with the board."
+else
+    echo
+    "$PY" "$BOARD/board.py" pair "$PAIR" --name "$NAME"
 fi
 
 echo
-echo "Installing on $HOST over ssh (it may ask for the Pi's password)..."
-# Send the pi/ folder and run its installer, in one ssh session.
-COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$HERE/.." -czf - pi | ssh "$HOST" \
-    "set -e; d=\$(mktemp -d); tar -xzf - -C \"\$d\"; bash \"\$d/pi/install.sh\" --start --push-key '$PUB'; rm -rf \"\$d\""
-
-echo
-echo "Sending the first usage upload..."
-if "$PY" "$BOARD/collect.py"; then echo "Uploaded."; else echo "That failed; see $BOARD/collect.log. It retries every 2 minutes."; fi
+echo "Sending the first upload..."
+if "$PY" "$BOARD/collect.py" && "$PY" "$BOARD/board.py" status >/dev/null; then echo "Uploaded."
+else echo "That failed; see $BOARD/collect.log. It retries every 2 minutes."; fi
 
 cat <<EOF
 
-All set. On the board, open More, then Settings, to set your weather location and
-check the connection. To change settings from this Mac instead, turn on
-"Change settings from your phone or computer" there and open the address it shows.
+All set. On the board, open More, then Settings, to set your weather location,
+alerts and night mode, and to check the connection. To add another computer,
+copy this folder to it and run:  ./install.sh --pair <the board's address>
+Restart any Claude Code sessions that are already open, so they pick up the hooks.
 EOF

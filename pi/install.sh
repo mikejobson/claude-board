@@ -2,25 +2,28 @@
 # Install or update Claude Board on a Raspberry Pi (run on the Pi as the desktop user).
 #
 #   ./install.sh                         install or update the board and kiosk
-#   ./install.sh --push-key "ssh-ed25519 AAAA... claude-board-push"
-#                                        also allow that key to upload usage data
 #   ./install.sh --start                 also (re)start the board on the screen now
+#   ./install.sh --computer "Name" [--computer-id ID] [--platform OS]
+#                                        also pair a computer, printing its key on a
+#                                        CLAUDE_BOARD_PAIRED line (re-pairs ID if known)
 #
-# You don't normally run this yourself: ./install.sh on your Mac runs it over ssh.
-# Safe to run again: it never overwrites config.json or collected data.
+# You don't normally run this yourself: ./install.sh on your computer runs it over ssh.
+# Safe to run again: it never overwrites config.json, paired computers or their data.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$HOME/claude-status"
 BIN="$HOME/.local/bin"
 AUTOSTART="$HOME/.config/labwc/autostart"
-PUSH_KEY=""
 START=0
+COMPUTER="" COMPUTER_ID="" PLATFORM=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --push-key) PUSH_KEY="${2:-}"; shift 2 ;;
         --start) START=1; shift ;;
+        --computer) COMPUTER="${2:-}"; shift 2 ;;
+        --computer-id) COMPUTER_ID="${2:-}"; shift 2 ;;
+        --platform) PLATFORM="${2:-}"; shift 2 ;;
         -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
@@ -31,7 +34,7 @@ for cmd in python3 chromium curl; do
 done
 
 echo "Installing the board into $APP"
-mkdir -p "$APP/data" "$BIN"
+mkdir -p "$APP/data/machines" "$BIN"
 cp "$HERE"/web/*.html "$HERE"/web/*.js "$HERE"/web/*.css "$HERE/web/server.py" "$APP/"
 [ -f "$APP/config.json" ] || cp "$HERE/config.example.json" "$APP/config.json"
 
@@ -46,20 +49,35 @@ if ! grep -q "kiosk-start.sh" "$AUTOSTART"; then
     echo "Added the kiosk to $AUTOSTART"
 fi
 
-if [ -n "$PUSH_KEY" ]; then
-    case "$PUSH_KEY" in
-        ssh-ed25519\ *|ssh-rsa\ *|ecdsa-*) ;;
-        *) echo "--push-key doesn't look like a public key" >&2; exit 1 ;;
-    esac
-    mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
-    touch "$HOME/.ssh/authorized_keys"
-    # This key can only replace usage.json: the forced command ignores whatever
-    # the client asks to run, and "restrict" turns off shells, forwarding and ttys.
-    LINE="restrict,command=\"cat > claude-status/data/usage.json.tmp && mv -f claude-status/data/usage.json.tmp claude-status/data/usage.json\" $PUSH_KEY"
-    { grep -v "claude-board-push" "$HOME/.ssh/authorized_keys" || true; echo "$LINE"; } > "$HOME/.ssh/authorized_keys.new"
+# Earlier versions uploaded over ssh with a restricted key. Computers pair with the board now.
+if [ -f "$HOME/.ssh/authorized_keys" ] && grep -q "claude-board-push" "$HOME/.ssh/authorized_keys"; then
+    { grep -v "claude-board-push" "$HOME/.ssh/authorized_keys" || true; } > "$HOME/.ssh/authorized_keys.new"
+    chmod 600 "$HOME/.ssh/authorized_keys.new"
     mv "$HOME/.ssh/authorized_keys.new" "$HOME/.ssh/authorized_keys"
-    chmod 600 "$HOME/.ssh/authorized_keys"
-    echo "Allowed the push key (upload of usage.json only)"
+    echo "Removed the old upload key (computers pair with the board now)"
+fi
+
+command -v wlopm >/dev/null || echo "Note: without wlopm, night mode can dim the screen but not turn it off (sudo apt install wlopm)."
+
+if [ -n "$COMPUTER" ]; then
+    # Pair over this ssh session, which already shows you're allowed on the Pi.
+    cd "$APP"
+    python3 -c '
+import json, sys
+import server
+name, mid, platform = sys.argv[1:4]
+with server.machines_lock:
+    ms = server.machines()
+    if mid in ms:
+        ms[mid]["name"] = server.clean_name(name)
+        server.write_json(server.MACHINES, ms, private=True)
+        token = ms[mid]["token"]
+if mid not in ms:
+    mid, token = server.add_machine(name, platform)
+print("Paired " + server.clean_name(name) + " with the board")
+print("CLAUDE_BOARD_PAIRED " + json.dumps({"id": mid, "token": token, "board": server.host_info()}))
+' "$COMPUTER" "$COMPUTER_ID" "$PLATFORM"
+    cd - >/dev/null
 fi
 
 # A running server keeps the old code; claude-board-server.sh starts the new one.
@@ -77,6 +95,6 @@ fi
 cat <<EOF
 
 Done. The board starts by itself at each login. To restart it: $BIN/kiosk-restart.sh
-Set your weather location on the board: More, then Settings.
+Settings are on the board: More, then Settings.
 Optional, hide the taskbar and desktop: see docs/setup.md, "Hide the desktop".
 EOF

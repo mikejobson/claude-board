@@ -1,28 +1,29 @@
 # Setup
 
-There are two halves: the **Pi**, which shows the board, and the **Mac** where
-you use Claude Code, which sends it your usage. They need to reach each other
-over SSH on your network.
+There are two halves: the **Pi**, which shows the board, and each **computer**
+where you use Claude Code (macOS or Linux), which sends it your usage and
+sessions. Each computer pairs with the board once.
 
 ## Requirements
 
 - Raspberry Pi 4 or 5 with Raspberry Pi OS (Bookworm or Trixie) with desktop,
   set to log in automatically to the labwc (Wayland) desktop.
 - A 1280×800 display. The layout is fixed at that size; touch is optional.
-- `python3`, `chromium` and `curl` on the Pi (all included in Raspberry Pi OS desktop).
-- A Mac with Claude Code. Plan limits need a Pro or Max plan.
+- `python3`, `chromium` and `curl` on the Pi (all included in Raspberry Pi OS
+  desktop), and `wlopm` for night mode to turn the screen off (also included).
+- Computers with Claude Code and `python3`. Plan limits need a Pro or Max plan.
 
 ## 1. Prepare the Pi
 
 Install Raspberry Pi OS with the desktop, set it to log in automatically, and
 turn on SSH (Raspberry Pi Imager can do both, or use `sudo raspi-config`).
-Check you can reach it from the Mac:
+Check you can reach it:
 
 ```bash
 ssh pi@your-pi.local true
 ```
 
-## 2. Install, from the Mac
+## 2. Install, from your main computer
 
 ```bash
 git clone https://github.com/mikejobson/claude-board.git
@@ -30,47 +31,84 @@ cd claude-board
 ./install.sh pi@your-pi.local
 ```
 
-On the Mac, this:
-
-- copies `collect.py` and `statusline.py` to `~/.claude-board`
-- saves the Pi's address in `~/.claude-board/config.json`
-- creates an upload key, `~/.claude-board/push_key`
-- runs the collector every 2 minutes with a LaunchAgent, `local.claude-board`
-- adds a status line to Claude Code (`~/.claude/settings.json`), unless you
-  already have one; it backs up the file first. Besides recording plan
-  limits, it starts an upload every 15 seconds at most while you work, so
-  the board keeps up with you
-
-Then, in one SSH login to the Pi (it may ask for the Pi's password), it:
+On the Pi, in one SSH login (it may ask for the Pi's password), this:
 
 - puts the board in `~/claude-status` and the kiosk scripts in `~/.local/bin`
 - adds a line to `~/.config/labwc/autostart` so the board starts at login
-- allows the upload key, restricted so it can only replace the usage file
+- pairs this computer with the board (the SSH login already shows you're
+  allowed on the Pi, so there's no code to type)
 - starts the board on the screen
 
-Finally it sends the first usage upload. Nothing on the Pi needs `sudo`.
+Nothing on the Pi needs `sudo`. Then, on this computer, it:
 
-To set up only the Mac (say, to point a second Mac at the same Pi), add
-`--mac-only`; it prints the one command to run on the Pi. To install on the Pi
-by hand, clone the repo there and run `./pi/install.sh --start`.
+- copies `collect.py`, `statusline.py`, `hook.py` and `board.py` to `~/.claude-board`
+- saves the board's addresses and this computer's key in
+  `~/.claude-board/config.json` (readable only by you)
+- runs the collector every 2 minutes: a LaunchAgent (`local.claude-board`) on
+  macOS, a systemd user timer (`claude-board.timer`) on Linux
+- adds to Claude Code's `~/.claude/settings.json`, after backing it up:
+  - a status line, unless you already have one. It records your plan limits
+    and, while you work, starts an upload every 15 seconds at most
+  - hooks that report each session's state (see [How it works](how-it-works.md#sessions-and-alerts))
 
-## 3. Settings
+Finally it sends the first upload. Claude Code sessions that were already open
+start reporting their state after you restart them.
+
+To name the computer differently on the board, add `--name "Studio"`.
+
+## 3. Add your other computers
+
+No SSH needed. On the board, open **More → Settings → Computers** and tap
+**Pair a computer**. It shows a 6-digit code, good for 10 minutes and one
+computer, and the commands to run. On the other computer:
+
+```bash
+git clone https://github.com/mikejobson/claude-board.git
+cd claude-board
+./install.sh --pair your-pi.local
+```
+
+and type the code. Any of the board's addresses works: its `.local` name, its
+IP address or, with Tailscale, its Tailscale name. The computer keeps all of
+them and uses whichever answers.
+
+### Tailscale
+
+With [Tailscale](https://tailscale.com) on the Pi and your computers, a laptop
+can report to the board from anywhere, and the uploads are encrypted. Install
+it on the Pi (this needs `sudo`; run it on the Pi):
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+
+Then the board's pairing screen also lists its Tailscale name, such as
+`your-pi.your-tailnet.ts.net`. Pair with that name. A computer that's already
+paired picks up the Tailscale name if you pair it again.
+
+## 4. Settings
 
 On the board, open **More → Settings**:
 
-- **Weather location:** tap the search box, type a town on the on-screen
-  keyboard, tap Search and pick the right place. Small places that Open-Meteo
-  doesn't know are looked up on OpenStreetMap.
-- **Units:** °C and km/h, or °F and mph.
-- **Screensaver after:** off, 15 minutes, 30 minutes, 1 hour or 2 hours with
-  no touches. It never starts while Claude Code is working.
-- **Pages that rotate:** leave any page out of the rotation. It's still a tap
-  away.
-- **Change settings from your phone or computer:** when on, the board shows an
-  address and a PIN. Open the address on any device on your network and enter
-  the PIN. Tap **New PIN** to lock out everyone who had the old one.
-- **Connection check:** whether usage, plan limits, weather, news and the
-  status page are arriving, and how to fix whichever isn't.
+- **Weather:** your location (tap the search box, type a town on the
+  on-screen keyboard, tap Search and pick the right place), °C or °F, and
+  weather warnings: official and forecast, official only, or off.
+- **Screen:** the screensaver delay, which pages rotate, and night mode:
+  off, dim, or screen off, between the hours you set (30-minute steps). At
+  night the screensaver comes on after 5 minutes even while Claude Code is
+  busy; with screen off, the screen then turns off. A touch or an alert
+  brings it back.
+- **Alerts:** whether to show sessions that need you, and whether to show
+  finished tasks, for replies that took at least 1, 2, 5 or 10 minutes.
+- **Computers:** the paired computers and when each last reported, **Pair a
+  computer**, and **Remove** (tap twice). Also **Change settings from your
+  phone or computer**: when on, the board shows an address and a PIN. Open the
+  address on any device on your network and enter the PIN. **New PIN** locks
+  out everyone who had the old one. Pairing and removing only work on the
+  board's own screen.
+- **Check:** whether each computer, plan limits, weather, news and the status
+  page are arriving, and how to fix whichever isn't.
 
 Settings are saved in `~/claude-status/config.json` on the Pi.
 
@@ -100,48 +138,48 @@ echo "$input" | /usr/bin/python3 ~/.claude-board/statusline.py >/dev/null
 # ...your own status line, using "$input"...
 ```
 
-Within 2 minutes the Usage page fills in. The plan limit boxes fill in after
-your next Claude Code reply.
+Hooks don't have this limit: the installer adds its own alongside any you have.
 
 ## Configuration reference
 
 | File | Where | What |
 |---|---|---|
-| `config.json` | Pi, `~/claude-status/` | Written by the Settings page: `location` (`name`, `lat`, `lon`), `units`, `screensaver_minutes`, `rotate`, `remote`, `pin` |
-| `config.json` | Mac, `~/.claude-board/` | `host`: the Pi's SSH address, such as `pi@claude-board.local` |
+| `config.json` | Pi, `~/claude-status/` | Written by the Settings page: `location` (`name`, `lat`, `lon`, `cc`), `units`, `screensaver_minutes`, `rotate`, `night_mode` (`off`, `dim`, `sleep`), `night_start`, `night_end`, `alert_needs_you`, `alert_finished` (minutes, 0 is off), `weather_alerts` (`all`, `official`, `off`), `remote`, `pin` |
+| `machines.json` | Pi, `~/claude-status/` | The paired computers: name and key. Owner-only. |
+| `data/machines/` | Pi, `~/claude-status/` | The latest upload from each computer |
+| `config.json` | Computer, `~/.claude-board/` | `board`: this computer's `id`, `token` (its key), `name` and the board's `urls`. Owner-only. |
+| `sessions/` | Computer, `~/.claude-board/` | One small file per Claude Code session, kept by `hook.py` |
 
-`CLAUDE_BOARD_HOST` overrides the Mac's `host` setting.
-
-Page timing, colours and the like are at the top of the script in
-`pi/web/index.html` (`PAGE_MS`, `PIN_MS`, `TICK_MS`).
+Page timing and the like are at the top of the script in `pi/web/index.html`
+(`PAGE_MS`, `PIN_MS`, `TICK_MS`).
 
 ## Updating
 
-Pull the repo and run the installers again. They keep your settings and data.
+Pull the repo and run the installer again. It keeps your settings, pairing and data.
 
 ```bash
-git pull && ./install.sh pi@your-pi.local
+git pull && ./install.sh pi@your-pi.local     # the Pi and this computer
+git pull && ./install.sh --pair your-pi.local  # another computer (needs a new code)
 ```
 
-That updates both machines and restarts the board.
+Installs from before pairing existed uploaded over SSH. Running the new
+installer pairs the computer and removes the old upload key from the Pi.
 
 ## Uninstall
 
-Pi:
+A computer:
+
+```bash
+./install.sh --uninstall
+```
+
+That removes the collector, the status line, the hooks and `~/.claude-board`.
+Then remove it from the board: **More → Settings → Computers → Remove**.
+
+The Pi:
 
 ```bash
 pkill -f kiosk-start.sh; pkill -f claude-board-server.sh; pkill -f "^/usr/bin/python3 server.py"
 rm -rf ~/claude-status ~/.local/bin/{kiosk-start,kiosk-restart,claude-board-server}.sh
 sed -i '/kiosk-start.sh\|Claude Board kiosk/d' ~/.config/labwc/autostart
-sed -i '/claude-board-push/d' ~/.ssh/authorized_keys
 ```
-
-Mac:
-
-```bash
-launchctl bootout gui/$(id -u)/local.claude-board
-rm ~/Library/LaunchAgents/local.claude-board.plist
-rm -rf ~/.claude-board
-```
-
-Then remove the `statusLine` entry from `~/.claude/settings.json`.
