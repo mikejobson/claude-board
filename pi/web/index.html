@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280, height=800">
 <title>Claude Board</title>
+<link rel="stylesheet" href="settings.css">
 <style>
   :root {
     --bg: #121211; --panel: #1d1c1a; --panel2: #262522; --line: #2e2c29; --text: #f0eee6; --muted: #9a968c;
@@ -48,7 +49,7 @@
 
   /* ================= Pages ================= */
   .pages { overflow: hidden; position: relative; }
-  .track { display: flex; width: 5120px; height: 100%; transition: transform .75s cubic-bezier(.7,0,.25,1); }
+  .track { display: flex; width: 7680px; height: 100%; transition: transform .75s cubic-bezier(.7,0,.25,1); }
   .page { width: 1280px; height: 100%; padding: 10px 24px 4px; display: grid; gap: 16px; min-height: 0; }
   .page > * { min-height: 0; }
 
@@ -301,6 +302,72 @@
   .ncard .b { font-size: 14.5px; color: #cfccc3; line-height: 1.45; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ncard:not(:first-child) .b { display: none; }
 
+  /* ---------- Weather ---------- */
+  .p-weather { grid-template-columns: 430px 1fr; }
+  .wx-now { padding: 22px 26px; display: flex; flex-direction: column; position: relative; overflow: hidden;
+    background: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--wxc, var(--clay)) 20%, transparent), transparent 60%), var(--panel); }
+  .wx-now .loc { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+  .wx-now .loc svg { width: 13px; height: 16px; color: var(--clay); }
+  .wx-now .big { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+  .wx-now .big svg { width: 128px; height: 128px; flex: none; }
+  .wx-now .t { font-size: 104px; font-weight: 250; line-height: .95; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .wx-now .d { font-size: 26px; font-weight: 650; margin-top: 12px; }
+  .wx-now .f { font-size: 16px; color: var(--muted); margin-top: 6px; }
+  .wx-next { margin-top: 22px; display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; font-size: 16px; line-height: 1.35;
+    background: color-mix(in srgb, var(--wxc, var(--clay)) 12%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--wxc, var(--clay)) 30%, var(--line)); }
+  .wx-next svg { width: 40px; height: 40px; flex: none; }
+  .wx-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+  .wx-facts div { background: var(--panel2); border-radius: 14px; padding: 11px 14px; }
+  .wx-facts b { display: block; font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .wx-facts span { font-size: 12.5px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .wx-right { display: grid; grid-template-rows: 236px 1fr; gap: 16px; min-height: 0; }
+  .wx-hours, .wx-days { padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .hgrid { position: relative; flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); text-align: center; }
+  .hgrid .hc { display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .hgrid .hh { font-size: 13.5px; color: var(--muted); } .hgrid .hc:first-child .hh { color: var(--text); font-weight: 700; }
+  .hgrid .hc svg { width: 34px; height: 34px; }
+  .hgrid .ht { font-size: 18px; font-weight: 650; margin-top: auto; }
+  .hgrid .hp { font-size: 12.5px; color: #7fa3e0; height: 16px; }
+  .hgrid .line { position: absolute; left: 0; right: 0; top: 76px; height: 50px; width: 100%; overflow: visible; pointer-events: none; }
+  .hgrid .tdot { height: 50px; }
+  .drows { display: flex; flex-direction: column; justify-content: space-between; flex: 1; }
+  .drow { display: grid; grid-template-columns: 96px 40px 54px 50px 1fr 50px; align-items: center; gap: 12px; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .drow .dn { font-weight: 650; } .drow svg { width: 32px; height: 32px; }
+  .drow .dp { font-size: 13.5px; color: #7fa3e0; } .drow .lo { color: var(--muted); text-align: right; } .drow .hi { font-weight: 650; }
+  .range { height: 8px; border-radius: 4px; background: var(--panel2); position: relative; }
+  .range i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #7fa3e0, #e8b339, var(--clay)); background-size: var(--bw) 100%; background-position: var(--bx) 0; }
+
+  /* ---------- Settings ---------- */
+  .p-settings { grid-template-columns: 410px 390px 1fr; }
+  #settings-ui { display: contents; }
+
+  /* ---------- More menu ---------- */
+  .moremenu { position: fixed; right: 24px; bottom: 100px; width: 300px; z-index: 40; display: none; flex-direction: column; gap: 6px; padding: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .moremenu.open { display: flex; animation: sheetIn .25s cubic-bezier(.2,.9,.25,1); }
+  .moremenu button { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 18px; border-radius: 14px; border: 0; background: transparent;
+    color: var(--text); font: inherit; font-size: 19px; font-weight: 650; }
+  .moremenu button.on { background: color-mix(in srgb, var(--clay) 18%, var(--panel)); }
+  .moremenu svg { width: 26px; height: 26px; color: var(--clay); }
+  .tab .caret { font-size: 12px; color: var(--muted); margin-left: -4px; }
+
+  /* ---------- Screensaver ---------- */
+  .saver { display: none; position: fixed; inset: 0; background: #000; z-index: 90; overflow: hidden; }
+  body.saving > header, body.saving > main, body.saving > nav, body.saving .overlay, body.saving .moremenu { display: none !important; }
+  body.saving .saver { display: block; }
+  .saver-in { position: absolute; left: 150px; top: 170px; display: flex; align-items: center; gap: 70px; opacity: .5; transition: left 2s, top 2s; }
+  .saver .crit { position: relative; width: 300px; height: 280px; }
+  .saver .crit svg { position: absolute; left: 0; bottom: 0; width: 300px; height: 257px; transform-origin: 50% 100%; animation: breathe 4s steps(6) infinite; }
+  .saver .crit rect { shape-rendering: crispEdges; }
+  .saver .crit .zzz { position: absolute; font-size: 40px; font-weight: 700; color: #6d6a63; opacity: 0; animation: zzz 4s steps(8) infinite; }
+  .saver .stime { font-size: 190px; font-weight: 200; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.03em; color: #dcd9d0; }
+  .saver .sdate { font-size: 30px; color: #8a877f; margin-top: 14px; }
+  .saver .swx { display: flex; align-items: center; gap: 16px; margin-top: 30px; font-size: 26px; color: #b5b1a8; }
+  .saver .swx svg { width: 64px; height: 64px; }
+  .saver .swx b { font-size: 46px; font-weight: 300; color: #dcd9d0; }
+  .saver .slim { margin-top: 16px; font-size: 18px; color: #6d6a63; }
+  .saver .stouch { margin-top: 26px; font-size: 14px; color: #45423e; }
+
   /* page entrance */
   .page .rise { opacity: 0; transform: translateY(18px); }
   /* Pages off screen keep still. */
@@ -462,16 +529,31 @@
       <div class="nlist" id="nlist"></div>
     </section>
   </section>
+
+  <!-- WEATHER -->
+  <section class="page p-weather" data-page="weather">
+    <section class="panel wx-now rise" id="wxnow" style="--i:0"><div class="quiet">Checking the sky…</div></section>
+    <div class="wx-right">
+      <section class="panel wx-hours rise" style="--i:1"><span class="label">Next 24 hours</span><div class="hgrid" id="hgrid"></div></section>
+      <section class="panel wx-days rise" style="--i:2"><span class="label">7 days</span><div class="drows" id="drows"></div></section>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page p-settings" data-page="settings"><div id="settings-ui"></div></section>
 </div></main>
 
 <nav class="tabbar" id="tabbar">
   <div class="tab" data-tab="home"><svg viewBox="0 0 14 12" fill="currentColor"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/><rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/><rect x="4" y="3" width="1" height="2" fill="#121211"/><rect x="9" y="3" width="1" height="2" fill="#121211"/></svg>Home<span class="pin">pinned</span><span class="prog"></span></div>
   <div class="tab" data-tab="usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V12M10 20V5M15 20v-9M20 20V8"/></svg>Usage<span class="pin">pinned</span><span class="prog"></span></div>
   <div class="tab" data-tab="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>Status<span class="pin">pinned</span><span class="prog"></span></div>
-  <div class="tab" data-tab="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg>News<span class="pin">pinned</span><span class="prog"></span></div>
+  <div class="tab" data-tab="more"><span class="ti"></span><span class="tl">More</span><span class="caret">▲</span><span class="pin">pinned</span><span class="prog"></span></div>
 </nav>
+<div class="moremenu" id="moremenu"></div>
+<div class="saver" id="saver"><div class="saver-in" id="saver-in"></div></div>
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
 
+<script src="settings.js"></script>
 <script>
 const STATUS_API = "https://status.claude.com/api/v2/";
 const STATE = {
@@ -485,9 +567,15 @@ const IMPACT = { none: "--ok", minor: "--minor", major: "--major", critical: "--
 const CHIP = { "claude.ai": "claude.ai", "Claude Console (platform.claude.com)": "Console", "Claude API (api.anthropic.com)": "API",
   "Claude Code": "Claude Code", "Claude Cowork": "Cowork", "Claude for Government": "Government", "Claude on Cloud Platforms": "Cloud" };
 const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const data = { summary: null, incidents: new Map(), usage: null, news: null, weather: null };
 let statusOk = 0;
+// Settings from the server (config.json); the Settings page changes them.
+let cfg = { units: "metric", screensaver_minutes: 60, rotate: ["home", "usage", "status", "news", "weather"] };
+const imperial = () => cfg.units === "imperial";
+const deg = c => c == null ? "–" : Math.round(imperial() ? c * 9 / 5 + 32 : c) + "°";
+const wind = k => imperial() ? Math.round(k / 1.609) + " mph" : Math.round(k) + " km/h";
 
 // ---------- formatting ----------
 function ago(t) {
@@ -538,7 +626,7 @@ function tick() {
   const wc = data.weather?.current;
   $("scene").classList.toggle("day", wc ? wc.is_day === 1 : d.getHours() >= 8 && d.getHours() < 17);
   if (statusOk) $("checked").textContent = "status.claude.com · checked " + ago(statusOk);
-  renderLimits(); updateMood();
+  renderLimits(); updateMood(); renderSaver();
 }
 // Single quotes: these go inside style="..." attributes. encodeURIComponent leaves ' alone, so the SVGs use only ".
 const svgUrl = svg => `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
@@ -607,7 +695,7 @@ async function pollStatus() {
     data.summary = summary;
     data.incidents = new Map([...(recent?.incidents || []), ...summary.incidents, ...summary.scheduled_maintenances].map(i => [i.id, i]));
     statusOk = Date.now();
-    renderStatus(); buildTicker();
+    renderStatus(); buildTicker(); settingsUI?.renderChecks();
   } catch (e) {
     console.warn("status poll failed", e);
     if (!statusOk) setTimeout(pollStatus, 5000);
@@ -746,10 +834,11 @@ function renderWeather() {
   scene.classList.toggle("wet", info.k === "rain" || info.k === "storm");
   scene.classList.toggle("cold", temp <= 1 || info.k === "snow");
   $("wx-loc").textContent = w.location?.name || "";
-  $("wx-t").textContent = temp + "°";
+  $("wx-t").textContent = deg(cur.temperature_2m);
   $("wx-d").textContent = info.t;
   const dl = w.daily || {};
-  $("wx-s").textContent = dl.temperature_2m_max != null ? `High ${Math.round(dl.temperature_2m_max)}° · Low ${Math.round(dl.temperature_2m_min)}° · Wind ${Math.round(cur.wind_speed_10m)} km/h` : "";
+  $("wx-s").textContent = dl.temperature_2m_max != null ? `High ${deg(dl.temperature_2m_max)} · Low ${deg(dl.temperature_2m_min)} · Wind ${wind(cur.wind_speed_10m)}` : "";
+  renderWeatherPage();
   const key = info.k + (info.n || "");
   if (key === wxKey) return;
   wxKey = key;
@@ -776,13 +865,97 @@ function renderWeather() {
 const wxLine = () => {
   const w = data.weather, cur = w?.current; if (!cur) return "";
   const forced = new URLSearchParams(location.search).get("wx");
-  return `${Math.round(cur.temperature_2m)}° and ${wxInfo(forced ?? cur.weather_code).t.toLowerCase()} in ${esc(w.location?.name || "")}`;
+  return `${deg(cur.temperature_2m)} and ${wxInfo(forced ?? cur.weather_code).t.toLowerCase()} in ${esc(w.location?.name || "")}`;
 };
 async function pollWeather() {
   try {
     const r = await fetch("api/weather", { cache: "no-store" });
     if (r.ok) { const w = await r.json(); if (w.current) { data.weather = w; renderWeather(); updateMood(); buildTicker(); tick(); } }
   } catch (e) { console.warn("weather poll failed", e); }
+}
+
+// ---------- weather icons: pixel art drawn on a 16x16 grid ----------
+function wxIcon(code, day = 1) {
+  const k = wxInfo(code).k, g = Array.from({ length: 16 }, () => Array(16).fill(null));
+  const put = (x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = c; };
+  const disc = (cx, cy, r, c) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r) put(x, y, c); };
+  const SUN = "#e8a04a", MOON = "#e9e3d3", BG = null;
+  const sky = (cx, cy, r) => {
+    if (day) { disc(cx, cy, r, SUN); for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-.75, -.75], [.75, -.75], [-.75, .75], [.75, .75]])
+      put(Math.floor(cx + dx * (r + 1.6)), Math.floor(cy + dy * (r + 1.6)), SUN); }
+    else { disc(cx, cy, r, MOON); disc(cx + r * .55, cy - r * .45, r * .85, BG); }
+  };
+  const cloud = (y0, c, c2) => { disc(5.5, y0 + 3.5, 3, c); disc(9.5, y0 + 2.5, 3.8, c); disc(12.5, y0 + 4.5, 2.4, c);
+    for (let x = 3; x < 15; x++) for (let y = y0 + 4; y < y0 + 7; y++) put(x, y, c);
+    for (let x = 3; x < 15; x++) put(x, y0 + 6, c2); };
+  if (k === "clear") sky(8, 8, day ? 4 : 5.5);
+  else if (k === "partly") { sky(5.5, 5.5, 3.2); cloud(6, "#d8d4ca", "#b8b4aa"); }
+  else if (k === "fog") { for (const [y, a, b] of [[4, 2, 13], [7, 4, 15], [10, 1, 12], [13, 5, 14]]) for (let x = a; x < b; x++) put(x, y, "#9a968c"); }
+  else {
+    const dark = k !== "cloudy";
+    cloud(dark ? 1 : 3, dark ? "#8f8b83" : "#c9c5bb", dark ? "#6f6b64" : "#a8a49b");
+    if (k === "rain") for (const [x, y] of [[4, 10], [8, 11], [12, 10], [6, 13], [10, 14]]) { put(x, y, "#7fa3e0"); put(x - 1, y + 1, "#7fa3e0"); }
+    if (k === "snow") for (const [x, y] of [[4, 10], [8, 11], [12, 10], [6, 13], [10, 14], [13, 13]]) put(x, y, "#f0eee6");
+    if (k === "storm") for (const [x, y] of [[9, 8], [8, 9], [8, 10], [7, 11], [8, 11], [9, 11], [8, 12], [7, 13], [6, 14]]) put(x, y, "#e8b339");
+  }
+  let r = "";
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const c = g[y][x]; if (!c || (x && g[y][x - 1] === c)) continue;
+    let w = 1; while (x + w < 16 && g[y][x + w] === c) w++;
+    r += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`;
+  }
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">${r}</svg>`;
+}
+const hhmm = t => t ? t.slice(11, 16) : "";
+function wxOutlook(w) {   // one line about the next 24 hours
+  const hs = w.hours || [], now = wxInfo(w.current.weather_code).k, wet = k => ["rain", "snow", "storm"].includes(k);
+  const at = h => h === hs[0] ? "now" : "around " + hhmm(h.time);
+  let icon = w.current.weather_code, text;
+  const rainy = hs.find(h => h.precipitation_probability >= 50 || wet(wxInfo(h.weather_code).k));
+  if (wet(now)) {
+    const dry = hs.find(h => h.precipitation_probability < 30 && !wet(wxInfo(h.weather_code).k));
+    text = dry ? `Should ease off ${at(dry)}.` : "Wet for the next 24 hours.";
+  } else if (rainy) { icon = rainy.weather_code; text = `${wxInfo(rainy.weather_code).k === "snow" ? "Snow" : "Rain"} likely ${at(rainy)}${rainy.precipitation_probability ? ` (${rainy.precipitation_probability}%)` : ""}.`; }
+  else {
+    const ts = hs.map(h => h.temperature_2m);
+    text = ts.length ? `Dry for the next 24 hours, ${deg(Math.min(...ts))} to ${deg(Math.max(...ts))}.` : "";
+  }
+  return text ? `<div class="wx-next">${wxIcon(icon, 1)}<span>${text}</span></div>` : "";
+}
+function renderWeatherPage() {
+  const w = data.weather, cur = w?.current; if (!cur) return;
+  const info = wxInfo(cur.weather_code), d0 = w.daily || {};
+  const color = { clear: "#e8a04a", partly: "#e8a04a", rain: "#7fa3e0", storm: "#e8b339", snow: "#c9c5bb" }[info.k] || "#9a968c";
+  const fact = (v, k) => `<div><b>${v}</b><span>${k}</span></div>`;
+  $("wxnow").style.setProperty("--wxc", color);
+  $("wxnow").innerHTML = `<div class="loc"><svg viewBox="0 0 12 15" fill="currentColor"><path d="M6 0a6 6 0 0 0-6 6c0 4.5 6 9 6 9s6-4.5 6-9a6 6 0 0 0-6-6zm0 8.2A2.2 2.2 0 1 1 6 3.8a2.2 2.2 0 0 1 0 4.4z"/></svg>${esc(w.location?.name || "")}</div>
+    <div class="big">${wxIcon(cur.weather_code, cur.is_day)}<div class="t">${deg(cur.temperature_2m)}</div></div>
+    <div class="d">${esc(info.t)}</div>
+    <div class="f">Feels like ${deg(cur.apparent_temperature)}${d0.temperature_2m_max != null ? ` · High ${deg(d0.temperature_2m_max)} · Low ${deg(d0.temperature_2m_min)}` : ""}</div>
+    ${wxOutlook(w)}
+    <div class="wx-facts">${fact(wind(cur.wind_speed_10m), "Wind")}${fact(cur.relative_humidity_2m != null ? cur.relative_humidity_2m + "%" : "–", "Humidity")}
+      ${fact(d0.precipitation_probability_max != null ? d0.precipitation_probability_max + "%" : "–", "Chance of rain")}
+      ${fact(`${hhmm(d0.sunrise)} <small style="font-size:14px;color:var(--muted)">–</small> ${hhmm(d0.sunset)}`, "Sunrise – sunset")}</div>`;
+  // next 24 hours, every 2 hours, with a line through the temperatures
+  const hs = (w.hours || []).filter((_, i) => i % 2 === 0).slice(0, 12);
+  if (hs.length) {
+    const ts = hs.map(h => h.temperature_2m), lo = Math.min(...ts), hi = Math.max(...ts), span = Math.max(hi - lo, 1);
+    const pts = hs.map((h, i) => [(i + .5) / hs.length * 100, 44 - (h.temperature_2m - lo) / span * 38]);
+    $("hgrid").innerHTML = `<svg class="line" viewBox="0 0 100 50" preserveAspectRatio="none"><polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="rgba(217,119,87,.5)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`
+      + hs.map((h, i) => `<div class="hc"><div class="hh">${i ? hhmm(h.time) : "Now"}</div>${wxIcon(h.weather_code, h.is_day)}<div class="tdot"></div>
+        <div class="ht">${deg(h.temperature_2m)}</div><div class="hp">${h.precipitation_probability >= 20 ? h.precipitation_probability + "%" : ""}</div></div>`).join("");
+  }
+  const ds = w.days || [];
+  if (ds.length) {
+    const lo = Math.min(...ds.map(d => d.temperature_2m_min)), hi = Math.max(...ds.map(d => d.temperature_2m_max)), span = Math.max(hi - lo, 1);
+    $("drows").innerHTML = ds.map((d, i) => {
+      const a = (d.temperature_2m_min - lo) / span * 100, b = (d.temperature_2m_max - lo) / span * 100;
+      const [y, m, dd] = d.time.split("-").map(Number);
+      return `<div class="drow"><span class="dn">${i ? new Date(y, m - 1, dd).toLocaleDateString("en-GB", { weekday: "short" }) : "Today"}</span>${wxIcon(d.weather_code, 1)}
+        <span class="dp">${d.precipitation_probability_max >= 20 ? d.precipitation_probability_max + "%" : ""}</span><span class="lo">${deg(d.temperature_2m_min)}</span>
+        <div class="range"><i style="left:${a}%;right:${100 - b}%;--bw:${10000 / Math.max(b - a, 1)}%;--bx:${a / Math.max(100 - (b - a), 1) * 100}%"></i></div><span class="hi">${deg(d.temperature_2m_max)}</span></div>`;
+    }).join("");
+  }
 }
 
 // ---------- mascot ----------
@@ -867,7 +1040,7 @@ function buildTicker() {
   }
   if (data.weather?.current) {
     const dl = data.weather.daily || {};
-    t.push({ tag: "Weather", c: "--maint", go: "home", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${Math.round(dl.temperature_2m_max)}°, low ${Math.round(dl.temperature_2m_min)}°` : ""}` });
+    t.push({ tag: "Weather", c: "--maint", go: "weather", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${deg(dl.temperature_2m_max)}, low ${deg(dl.temperature_2m_min)}` : ""}` });
   }
   const r = data.news?.releases?.[0];
   if (r) t.push({ tag: "Claude Code", c: "--clay", rel: 0, h: `<b>v${esc(r.version)}</b> ${r.date ? ago(r.date) : ""} · ${esc(r.notes[0] || "")}` });
@@ -888,20 +1061,38 @@ function nextTick() {
 }
 
 // ---------- pages ----------
-const PAGES = ["home", "usage", "status", "news"];
-const PAGE_MS = { home: 40000, usage: 20000, status: 20000, news: 25000 };
+const PAGES = ["home", "usage", "status", "news", "weather", "settings"];   // order on the track
+const SWIPE = ["home", "usage", "status", "news", "weather"];
+const MORE = { news: "News", weather: "Weather", settings: "Settings" };      // under the More tab
+const ICONS = {
+  news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg>',
+  weather: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v1.5M3.5 8H2M4.8 4.8l1 1M12.2 4.8l-1 1"/><path d="M5.2 10.6A4 4 0 0 1 12.4 7"/><path d="M8 20h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 8 20z"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
+};
+const PAGE_MS = { home: 40000, usage: 20000, status: 20000, news: 25000, weather: 25000 };
 const PIN_MS = 120000;
 let page = null, pageTimer;
+function nextPage() {
+  const list = cfg.rotate.filter(p => PAGE_MS[p]);
+  return list.length ? list[(list.indexOf(page) + 1) % list.length] : "home";
+}
 function goPage(p, user) {
   const changed = p !== page;
+  if (changed && page === "settings") settingsUI?.closeOsk();
   page = p;
+  closeMore();
   const idx = PAGES.indexOf(p);
   const track = $("track");
   if (!track.dataset.ready) { track.style.transition = "none"; track.dataset.ready = 1; requestAnimationFrame(() => requestAnimationFrame(() => track.style.transition = "")); }
   track.style.transform = `translateX(${-idx * 1280}px)`;
-  const dur = user ? PIN_MS : PAGE_MS[p];
+  const dur = user || !PAGE_MS[p] ? PIN_MS : PAGE_MS[p];
+  const tabId = MORE[p] ? "more" : p;
+  const more = document.querySelector('.tab[data-tab="more"]');
+  more.querySelector(".ti").innerHTML = ICONS[MORE[p] ? p : "more"];
+  more.querySelector(".tl").textContent = MORE[p] || "More";
   document.querySelectorAll(".tab").forEach(el => {
-    const on = el.dataset.tab === p;
+    const on = el.dataset.tab === tabId;
     el.classList.toggle("on", on); el.classList.toggle("pinned", on && !!user);
     const pr = el.querySelector(".prog"); pr.classList.remove("run"); void pr.offsetWidth;
     if (on) { el.style.setProperty("--dur", dur + "ms"); el.style.setProperty("--steps", Math.max(1, Math.round(dur / 500))); pr.classList.add("run"); }
@@ -911,10 +1102,74 @@ function goPage(p, user) {
     const pg = document.querySelector(`.page[data-page="${p}"]`); void pg.offsetWidth; pg.classList.add("shown");
     if (p === "home") renderLimits(true);
     if (p === "usage") renderUsage(true);
+    if (p === "settings") settingsUI?.reload();
   }
   clearTimeout(pageTimer);
-  if (!new URLSearchParams(location.search).has("hold"))  // ?hold=1 keeps one page, for testing
-    pageTimer = setTimeout(() => goPage(PAGES[(idx + 1) % PAGES.length]), dur);
+  if (!params.has("hold") && !saverOn)  // ?hold=1 keeps one page, for testing
+    pageTimer = setTimeout(() => goPage(nextPage()), dur);
+}
+function openMore() {
+  $("moremenu").innerHTML = Object.entries(MORE).map(([p, name]) => `<button data-more="${p}" class="${p === page ? "on" : ""}">${ICONS[p]}${name}</button>`).join("");
+  $("moremenu").classList.add("open");
+}
+function closeMore() { $("moremenu").classList.remove("open"); }
+
+// ---------- settings ----------
+let settingsUI = null;
+function applySettings(s) {
+  const unitsChanged = s.units !== cfg.units;
+  cfg = { ...cfg, ...s };
+  if (unitsChanged) { renderWeather(); renderWeatherPage(); updateMood(); buildTicker(); }
+  if (data.weather?.location && (s.location?.lat !== data.weather.location.lat || s.location?.lon !== data.weather.location.lon))
+    setTimeout(pollWeather, 3000);   // the server fetches the new place's weather straight away
+}
+async function pollSettings() {
+  try { const r = await fetch("api/settings", { cache: "no-store" }); if (r.ok) applySettings((await r.json()).settings); } catch {}
+}
+
+// ---------- screensaver ----------
+// After cfg.screensaver_minutes with no touches and no Claude Code activity. Touch, or Claude Code starting, wakes it.
+let lastTouch = Date.now(), saverOn = false, saverMove;
+const agentsActive = () => { const u = data.usage; return !!u && (u.active_sessions > 0 || Date.now() / 1000 - (u.last_activity || 0) < 300); };
+function checkSaver() {
+  const mins = cfg.screensaver_minutes;
+  if (!saverOn && (params.has("saver") || (mins && !params.has("hold") && !agentsActive() && Date.now() - lastTouch > mins * 60000))) startSaver();
+  else if (saverOn && agentsActive() && !params.has("saver")) stopSaver();
+}
+function startSaver() {
+  saverOn = true;
+  closeSheet(); closeMore(); settingsUI?.closeOsk();
+  clearTimeout(pageTimer); clearTimeout(tickTimer);
+  document.body.classList.add("saving");
+  renderSaver(); moveSaver();
+  saverMove = setInterval(moveSaver, 60_000);
+}
+function stopSaver() {
+  saverOn = false; lastTouch = Date.now();
+  clearInterval(saverMove);
+  document.body.classList.remove("saving");
+  page = null; goPage("home"); nextTick();
+}
+function moveSaver() {   // drift so nothing stays on the same pixels
+  const el = $("saver-in");
+  el.style.left = 60 + Math.random() * (1280 - 120 - el.offsetWidth) + "px";
+  el.style.top = 50 + Math.random() * (800 - 120 - el.offsetHeight) + "px";
+}
+function renderSaver() {
+  if (!saverOn) return;
+  const d = new Date(), w = data.weather, cur = w?.current;
+  const lim = ["five_hour", "seven_day"].map(k => [k, limitLeft(k)]).filter(([, l]) => l.left != null)
+    .map(([k, l]) => `${k === "five_hour" ? "Session" : "Week"} ${Math.round(l.left)}% left`).join(" · ");
+  const crit = $("saver-in").querySelector(".crit") ? "" : `<div class="crit"><svg viewBox="0 0 14 12"><g fill="#d97757"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/>
+      <rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/></g>
+      <g fill="#000"><rect x="4" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/></g></svg>
+      <span class="zzz" style="left:250px;top:30px">z</span><span class="zzz" style="left:268px;top:10px;animation-delay:1.3s">z</span><span class="zzz" style="left:286px;top:-12px;animation-delay:2.6s">Z</span></div>`;
+  const text = `<div class="stime">${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</div>
+    <div class="sdate">${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
+    ${cur ? `<div class="swx">${wxIcon(cur.weather_code, cur.is_day)}<b>${deg(cur.temperature_2m)}</b>${esc(wxInfo(cur.weather_code).t)} · ${esc(w.location?.name || "")}</div>` : ""}
+    ${lim ? `<div class="slim">${lim}</div>` : ""}<div class="stouch">Touch to wake</div>`;
+  if (crit) $("saver-in").innerHTML = crit + `<div class="stext">${text}</div>`;
+  else $("saver-in").querySelector(".stext").innerHTML = text;
 }
 
 // ---------- popups ----------
@@ -1003,8 +1258,11 @@ function actOn(it) {
 }
 
 // ---------- touch ----------
-let downX = null, downY = null, swiped = false;
+let downX = null, downY = null, swiped = false, waking = false;
 document.addEventListener("pointerdown", e => {
+  lastTouch = Date.now();
+  if (saverOn) { waking = true; stopSaver(); return; }   // the touch that wakes the screen does nothing else
+  if (page && !e.target.closest(".tab, .moremenu, #ticker")) goPage(page, true);   // touching a page keeps it up for 2 minutes
   downX = e.clientX; downY = e.clientY; swiped = false;
   const r = document.createElement("div");
   r.className = "ripple"; r.style.left = e.clientX + "px"; r.style.top = e.clientY + "px";
@@ -1016,13 +1274,22 @@ document.addEventListener("pointerup", e => {
   downX = null;
   if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 1.5) {
     swiped = true;
-    const i = PAGES.indexOf(page);
-    goPage(PAGES[(i + (dx < 0 ? 1 : PAGES.length - 1)) % PAGES.length], true);
+    const i = SWIPE.indexOf(page);
+    goPage(i < 0 ? "home" : SWIPE[(i + (dx < 0 ? 1 : SWIPE.length - 1)) % SWIPE.length], true);
   }
 });
 document.addEventListener("click", e => {
   if (swiped) { swiped = false; return; }
+  if (waking) { waking = false; return; }
   const t = e.target;
+  if (t.closest("#settings-ui, .osk")) return;   // settings.js handles its own taps
+  if ($("moremenu").classList.contains("open")) {
+    const m = t.closest("[data-more]");
+    closeMore();
+    if (m) goPage(m.dataset.more, true);
+    return;
+  }
+  if (t.closest('.tab[data-tab="more"]')) return openMore();
   if ($("overlay").classList.contains("open")) {
     const inc = t.closest("#sheet [data-inc]"); if (inc) return showIncident(inc.dataset.inc);
     const comp = t.closest("#sheet [data-comp]"); if (comp) return showComponent(comp.dataset.comp);
@@ -1053,7 +1320,14 @@ async function refreshNow() {
 }
 
 // ---------- start ----------
-const params = new URLSearchParams(location.search);
+settingsUI = BoardSettings($("settings-ui"), {
+  osk: true, onChange: applySettings, onActivity: () => { lastTouch = Date.now(); },
+  extraChecks: () => [statusOk ? ["ok", "Claude status page", `Checked ${ago(statusOk)}.`]
+    : ["warn", "Claude status page", "Not reached yet.", "The Pi fetches status.claude.com itself. Check its internet connection."]],
+});
+setInterval(() => { if (page === "settings") settingsUI.checkHealth(); }, 10_000);
+pollSettings(); setInterval(pollSettings, 30_000);
+setInterval(checkSaver, 15_000); if (params.has("saver")) setTimeout(checkSaver, 3000);
 tick(); setInterval(tick, 10_000);
 pollStatus(); setInterval(pollStatus, 60_000);
 (async function usageLoop() {

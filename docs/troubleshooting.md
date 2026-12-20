@@ -31,11 +31,25 @@ asleep doesn't upload; the board catches up when it wakes.
 - Check `~/.claude-board/plan.json` exists. If it does, wait for the next
   upload (up to 2 minutes) or run `collect.py` by hand.
 
+## Start with the connection check
+
+On the board, open **More → Settings**. The connection check says whether
+usage, plan limits, weather, news and the status page are arriving, and what
+to do about any that aren't.
+
 ## No weather
 
 `curl -s http://127.0.0.1:8080/api/weather` on the Pi shows the last reading
-and any error. Check `~/claude-status/config.json` is valid JSON, then restart
-the server: `pkill -f "^/usr/bin/python3 server.py"`.
+and any error. If `~/claude-status/config.json` was edited by hand, check it's
+valid JSON, then restart the server: `pkill -f "^/usr/bin/python3 server.py"`.
+
+## The settings page doesn't open on my phone
+
+- Turn on **Change settings from your phone or computer** in Settings on the
+  board, and use the address it shows. If the `.local` name doesn't work on
+  your phone, use the number address.
+- "Too many wrong PINs": wait 10 minutes.
+- Your phone must be on the same network as the Pi.
 
 ## News or releases are missing
 

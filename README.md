@@ -9,9 +9,13 @@ local weather.
 
 ![Home: the critter's weather scene and the plan limits as battery boxes](docs/screenshots/home.png)
 
-| Usage | Status | News |
+| Usage | Status | Weather |
 |---|---|---|
-| ![Usage page](docs/screenshots/usage.png) | ![Status page](docs/screenshots/status.png) | ![News page](docs/screenshots/news.png) |
+| ![Usage page](docs/screenshots/usage.png) | ![Status page](docs/screenshots/status.png) | ![Weather page](docs/screenshots/weather.png) |
+
+| News | Settings | Screensaver |
+|---|---|---|
+| ![News page](docs/screenshots/news.png) | ![Settings page](docs/screenshots/settings.png) | ![Screensaver](docs/screenshots/screensaver.png) |
 
 *Screenshots use demo usage data.*
 
@@ -25,10 +29,20 @@ local weather.
   and sessions, a 7-day chart, today by hour, and the split by model.
 - **Status:** every service from [status.claude.com](https://status.claude.com),
   with active and recent incidents.
-- **News:** the latest Claude Code releases and Anthropic news.
+- **More**, a menu with:
+  - **News:** the latest Claude Code releases and Anthropic news.
+  - **Weather:** conditions now, the next 24 hours and 7 days.
+  - **Settings:** weather location (search by town, with an on-screen
+    keyboard), °C or °F, the screensaver, which pages rotate, changing
+    settings from your phone, and a connection check that says what's wrong
+    and how to fix it.
 - **Ticker:** a rotating headline bar across the top.
+- **Screensaver:** after an hour (you choose) with no touches and no Claude
+  Code running, the screen goes dark apart from a sleeping critter, a large
+  clock and the weather, drifting slowly so nothing burns in. A touch, or
+  Claude Code starting work, wakes it.
 
-The four pages rotate on their own. Tap a tab or swipe to choose one (it stays
+The pages rotate on their own. Tap a tab or swipe to choose one (it stays
 for 2 minutes), and tap anything for details.
 
 ## How it fits together
@@ -36,10 +50,11 @@ for 2 minutes), and tap anything for details.
 ```
  Mac (where you use Claude Code)                  Raspberry Pi (kiosk)
  ───────────────────────────────                  ─────────────────────────────────
- Claude Code ─ status line ─▶ plan.json           server.py on 127.0.0.1:8080
+ Claude Code ─ status line ─▶ plan.json           server.py on port 8080   
  ~/.claude/projects/*.jsonl  │ (starts uploads)     ├─ serves the board (index.html)
         │                    ▼                      ├─ /api/news    GitHub releases + anthropic.com/news
-        ▼                                           └─ /api/weather Open-Meteo
+        ▼                                           ├─ /api/weather Open-Meteo
+                                                    └─ /settings    (optional, from your phone, with a PIN)
  collect.py (≤15 s while working, else 2 min) ── ssh, upload-only key ─▶ data/usage.json
                                                    Chromium in kiosk mode ◀─ status.claude.com
 ```
@@ -54,11 +69,17 @@ You need a Raspberry Pi with Raspberry Pi OS (desktop, labwc), a 1280×800
 screen (ideally touch), and a Mac running Claude Code. The plan limit boxes
 need a Pro or Max plan.
 
-1. On the Pi: clone this repo and run `./pi/install.sh`, then set your
-   location in `~/claude-status/config.json`.
-2. On the Mac: clone this repo and run `./mac/install.sh pi@your-pi`.
-3. Back on the Pi: run the `./pi/install.sh --push-key "…"` command the Mac
-   installer printed.
+Turn on SSH on the Pi, then on your Mac:
+
+```bash
+git clone https://github.com/mikejobson/claude-board.git
+cd claude-board
+./install.sh pi@your-pi.local
+```
+
+That one command sets up the Mac, installs the board on the Pi over SSH, lets
+the Mac upload to it, and starts the board on the screen. Then set your
+weather location on the board: **More → Settings**.
 
 Full steps are in [docs/setup.md](docs/setup.md).
 
@@ -70,13 +91,16 @@ Full steps are in [docs/setup.md](docs/setup.md).
 
 ## Privacy and security
 
-- The board's server listens on `127.0.0.1` only; nothing on the Pi is exposed
-  to your network.
+- The board's server listens on `127.0.0.1` only, unless you turn on
+  changing settings from another device. Then it also listens on your network,
+  but other devices can reach only the settings page, and only with the PIN
+  shown on the Pi's screen (5 wrong tries lock that device out for 10
+  minutes). They can never see your usage.
 - The Mac uploads with its own SSH key, which the Pi restricts to replacing
   `usage.json`: no shell, no other commands, no forwarding.
 - Usage data stays between your Mac and your Pi. The Pi calls
   status.claude.com, api.github.com, anthropic.com and Open-Meteo (with your
-  location's coordinates). See [How it works](docs/how-it-works.md).
+  location's coordinates), and OpenStreetMap only when you search for a town. See [How it works](docs/how-it-works.md).
 - Costs are estimates at API list prices, not what a Claude plan charges.
 
 ## Licence

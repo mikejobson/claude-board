@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Board settings</title>
+<link rel="stylesheet" href="settings.css">
+<style>
+  :root { --bg: #121211; --panel: #1d1c1a; --panel2: #262522; --line: #2e2c29; --text: #f0eee6; --muted: #9a968c;
+    --ok: #4caf7d; --minor: #e8b339; --critical: #e5484d; --clay: #d97757; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 20px 16px 40px; display: flex; justify-content: center; }
+  main { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { font-size: 24px; display: flex; align-items: center; gap: 12px; margin: 4px 2px 4px; }
+  h1 svg { width: 36px; height: 31px; }
+  .gate p { font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .gate input { letter-spacing: .3em; font-size: 26px; text-align: center; }
+  .set-results { max-height: 320px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1><svg viewBox="0 0 14 12" fill="#d97757"><rect x="2" y="1" width="10" height="7"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/>
+    <rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="8" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/>
+    <rect x="4" y="3" width="1" height="2" fill="#121211"/><rect x="9" y="3" width="1" height="2" fill="#121211"/></svg>Claude Board settings</h1>
+  <form class="set-card gate" id="gate" hidden>
+    <span class="set-label">PIN</span>
+    <p>Enter the PIN shown on the board: More → Settings.</p>
+    <div class="set-search"><input class="set-q" id="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+      <button class="set-btn primary">Open</button></div>
+    <div class="set-msg" id="gate-msg"></div>
+  </form>
+  <div id="ui" style="display: contents"></div>
+</main>
+<script src="settings.js"></script>
+<script>
+  const gate = document.getElementById("gate"), ui = document.getElementById("ui");
+  const askPin = msg => { gate.hidden = false; ui.innerHTML = ""; document.getElementById("gate-msg").textContent = msg || ""; };
+  async function open(pin) {
+    const r = await fetch("api/settings", { headers: { "X-PIN": pin }, cache: "no-store" });
+    if (!r.ok) { sessionStorage.removeItem("pin"); return askPin((await r.json().catch(() => ({}))).error || "That didn't work."); }
+    sessionStorage.setItem("pin", pin);
+    gate.hidden = true;
+    const ctl = BoardSettings(ui, { pin: () => sessionStorage.getItem("pin"), onAuthFail: () => askPin("The PIN has changed. Enter the new one.") });
+    setInterval(ctl.checkHealth, 15_000);
+  }
+  gate.addEventListener("submit", e => { e.preventDefault(); open(document.getElementById("pin").value.trim()); });
+  sessionStorage.getItem("pin") ? open(sessionStorage.getItem("pin")) : askPin();
+</script>
+</body>
+</html>

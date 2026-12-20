@@ -4,8 +4,10 @@
 
 | Piece | Runs on | Does |
 |---|---|---|
-| `pi/web/index.html` | Pi, in Chromium | The whole board: layout, animations, touch, polling |
-| `pi/web/server.py` | Pi | Serves the board on `127.0.0.1:8080`; fetches news, releases and weather |
+| `pi/web/index.html` | Pi, in Chromium | The whole board: layout, animations, touch, polling, screensaver |
+| `pi/web/settings.js`, `settings.css` | Pi, in Chromium | The settings, shared by the board's Settings page and `settings.html` |
+| `pi/web/settings.html` | Your phone or computer | The settings from another device, behind the PIN |
+| `pi/web/server.py` | Pi | Serves the board on port 8080; fetches news, releases and weather; reads and saves settings; town search; connection check |
 | `pi/bin/kiosk-start.sh` | Pi, at login | Starts the server, waits for it, then runs Chromium in kiosk mode and restarts it if it exits |
 | `pi/bin/claude-board-server.sh` | Pi | Keeps `server.py` running |
 | `pi/bin/kiosk-restart.sh` | Pi, by hand | Restarts the kiosk inside the running desktop session (works over SSH) |
@@ -95,6 +97,35 @@ URL on the Pi's screen:
 KIOSK_URL="http://127.0.0.1:8080/?page=home&wx=73&hold=1" ~/.local/bin/kiosk-restart.sh
 ```
 
+## The screensaver
+
+It starts when nobody has touched the screen for the time set in Settings and
+Claude Code isn't working (no reply in the last 5 minutes). The rest of the
+board is hidden while it runs, so the Pi has almost nothing to draw: a clock
+updated every 10 seconds and a critter breathing in steps. Everything on it
+moves to a new place every minute so nothing burns into the screen.
+
+A touch wakes it and does nothing else, so you can't tap something by
+accident. It also wakes by itself when Claude Code starts working. Add
+`?saver=1` to the board's URL to see it straight away.
+
+## Settings from other devices
+
+The server listens only on `127.0.0.1` until you turn on **Change settings
+from your phone or computer**. Then it restarts listening on your network too,
+and requests from other devices:
+
+- reach only the settings page and the settings, town search and connection
+  check APIs; everything else, including your usage, answers 404
+- need the PIN shown on the Pi's screen; after 5 wrong PINs a device is locked
+  out for 10 minutes
+- can't make a new PIN; only the Pi's screen can
+
+The page on the Pi itself needs no PIN; the server checks both the client
+address and the `Host` header, so a web page can't pretend to be local. Changes
+must carry an `X-Board` header, which browsers won't send across sites, so
+another site can't change your settings.
+
 ## Keeping the Pi cool
 
 A browser that animates continuously redraws 60 times a second, which kept a
@@ -119,6 +150,8 @@ animations, use `steps()` timing and keep them off hidden pages.
 | Pi | api.github.com | Nothing beyond a normal web request |
 | Pi | www.anthropic.com | Nothing beyond a normal web request |
 | Pi | api.open-meteo.com | Your location's latitude and longitude |
+| Pi | geocoding-api.open-meteo.com | The town you search for, when you search |
+| Pi | nominatim.openstreetmap.org | The town you search for, only if Open-Meteo didn't find it |
 
 Your Claude Code usage only travels from your Mac to your Pi, over SSH.
 

@@ -4,7 +4,9 @@
 #   ./install.sh                         install or update the board and kiosk
 #   ./install.sh --push-key "ssh-ed25519 AAAA... claude-board-push"
 #                                        also allow that key to upload usage data
+#   ./install.sh --start                 also (re)start the board on the screen now
 #
+# You don't normally run this yourself: ./install.sh on your Mac runs it over ssh.
 # Safe to run again: it never overwrites config.json or collected data.
 set -euo pipefail
 
@@ -13,11 +15,13 @@ APP="$HOME/claude-status"
 BIN="$HOME/.local/bin"
 AUTOSTART="$HOME/.config/labwc/autostart"
 PUSH_KEY=""
+START=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --push-key) PUSH_KEY="${2:-}"; shift 2 ;;
-        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+        --start) START=1; shift ;;
+        -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -28,7 +32,7 @@ done
 
 echo "Installing the board into $APP"
 mkdir -p "$APP/data" "$BIN"
-cp "$HERE/web/index.html" "$HERE/web/server.py" "$APP/"
+cp "$HERE"/web/*.html "$HERE"/web/*.js "$HERE"/web/*.css "$HERE/web/server.py" "$APP/"
 [ -f "$APP/config.json" ] || cp "$HERE/config.example.json" "$APP/config.json"
 
 echo "Installing kiosk scripts into $BIN"
@@ -58,11 +62,21 @@ if [ -n "$PUSH_KEY" ]; then
     echo "Allowed the push key (upload of usage.json only)"
 fi
 
+# A running server keeps the old code; claude-board-server.sh starts the new one.
+pkill -f "^/usr/bin/python3 server.py$" 2>/dev/null && echo "Restarted the board's server" || true
+
+if [ "$START" = 1 ]; then
+    if ls /run/user/"$(id -u)"/wayland-? >/dev/null 2>&1; then
+        "$BIN/kiosk-restart.sh"
+        echo "Started the board on the screen"
+    else
+        echo "No desktop session yet: the board starts at the next login."
+    fi
+fi
+
 cat <<EOF
 
-Done. Next:
-  - Set your location in $APP/config.json (name, lat, lon).
-  - Start or restart the kiosk now:  $BIN/kiosk-restart.sh
-    (it also starts by itself at the next login)
-  - Optional, hide the taskbar and desktop: see docs/setup.md, "Hide the desktop".
+Done. The board starts by itself at each login. To restart it: $BIN/kiosk-restart.sh
+Set your weather location on the board: More, then Settings.
+Optional, hide the taskbar and desktop: see docs/setup.md, "Hide the desktop".
 EOF
