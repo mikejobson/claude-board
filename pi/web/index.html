@@ -82,12 +82,12 @@
   .hud .h .k { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-top: 1px; }
   .hud .h.cost .v { color: var(--clay); }
 
-  .bubble { position: absolute; left: 34px; bottom: 236px; max-width: 520px; background: var(--panel2); border: 1px solid #3a3733;
+  .bubble { position: absolute; left: 0; bottom: 236px; transform: translateX(34px); will-change: transform; max-width: 520px; background: var(--panel2); border: 1px solid #3a3733;
     border-radius: 18px; padding: 16px 20px; font-size: 24px; line-height: 1.3; font-weight: 500;
-    box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .3s; }
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); }
   .bubble.pop { animation: bubblePop .5s cubic-bezier(.3,1.6,.5,1); }
-  @keyframes bubblePop { from { transform: scale(.85); opacity: 0; } }
-  .bubble::after { content: ""; position: absolute; left: 92px; bottom: -11px; width: 20px; height: 20px; background: var(--panel2);
+  @keyframes bubblePop { from { scale: .85; opacity: 0; } }
+  .bubble::after { content: ""; position: absolute; left: calc(var(--tail, 102px) - 10px); bottom: -11px; width: 20px; height: 20px; background: var(--panel2);
     border-right: 1px solid #3a3733; border-bottom: 1px solid #3a3733; transform: rotate(45deg); }
   .bubble b { color: var(--clay); font-weight: 750; }
   .bubble .sub { display: block; color: var(--muted); font-size: 16px; margin-top: 6px; font-weight: 400; }
@@ -187,7 +187,7 @@
   .wxcard .tnow { font-size: 44px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .wxcard .wdesc { font-size: 16px; font-weight: 600; }
   .wxcard .wsub { font-size: 13px; color: var(--muted); margin-top: 3px; }
-  .orb-sky { right: 290px !important; top: 40px !important; }
+  .orb-sky { right: 272px !important; top: 44px !important; }
   .umbrella { position: absolute; left: 14px; top: -88px; width: 140px; height: 100px; display: none; overflow: visible; }
   .umbrella rect { shape-rendering: crispEdges; }
   .scene.wet .umbrella { display: block; animation: sway 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
@@ -754,6 +754,19 @@ async function pollWeather() {
 }
 
 // ---------- mascot ----------
+// Keep the speech bubble over the critter as it strolls, inside the scene,
+// with its tail pointing at the critter.
+function followBubble() {
+  if (page === "home") {
+    const sc = $("scene").getBoundingClientRect(), cr = document.querySelector("#scene .critter").getBoundingClientRect();
+    const b = $("bubble"), bw = b.offsetWidth, cx = cr.left + cr.width / 2 - sc.left;
+    const x = Math.max(20, Math.min(sc.width - bw - 20, cx - 100));
+    b.style.transform = `translateX(${x.toFixed(1)}px)`;
+    b.style.setProperty("--tail", Math.max(28, Math.min(bw - 28, cx - x)).toFixed(1) + "px");
+  }
+  requestAnimationFrame(followBubble);
+}
+requestAnimationFrame(followBubble);
 let lastMood = "";
 function updateMood() {
   const u = data.usage, s = data.summary, scene = $("scene");
