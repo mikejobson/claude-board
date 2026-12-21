@@ -135,6 +135,7 @@ print(update.follow({newer!r}))
         r = h.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(cb)!r}); import update; print(update.follow('0.0.1'))"])
         self.assertEqual(r.stdout.strip(), "None")
         self.assertEqual((cb / "VERSION").read_text().strip(), newer)
+        self.assertFalse((cb / "update.json").exists())  # no old failure left to report
 
         # Uninstall takes it all out.
         h.run(["bash", str(MAC / "install.sh"), "--uninstall"])

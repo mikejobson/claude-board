@@ -57,6 +57,8 @@ def follow(board_version):
         return None
     mine = version()
     if not release.newer(board_version, mine):
+        if TRIED.exists():  # the board no longer asks for a newer version: forget any old failure
+            TRIED.unlink()
         return None
     state = _read(TRIED)
     if state.get("version") == board_version and time.time() - state.get("at", 0) < RETRY:

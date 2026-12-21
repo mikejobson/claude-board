@@ -21,6 +21,10 @@ result() {  # ok version message
     mv "$STATE/result.json.tmp" "$STATE/result.json"
 }
 
+tidy() {  # remove the unpacked release (the board unpacked it into .update/release-*)
+    case "$(dirname "$NEW")" in "$STATE"/release-*) rm -rf "$(dirname "$NEW")" ;; esac
+}
+
 healthy() {  # is the board up, on version $1?
     curl -s --max-time 3 http://127.0.0.1:8080/api/health 2>/dev/null \
         | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("version") != sys.argv[1])' "$1" 2>/dev/null
@@ -40,7 +44,7 @@ if bash "$NEW/pi/install.sh"; then
         if healthy "$WANT"; then
             echo "[update] $WANT is running"
             result true "$WANT" "Updated to $WANT"
-            rm -rf "$NEW"
+            tidy
             exit 0
         fi
         sleep 2
@@ -54,7 +58,9 @@ fi
 cp "$PREV"/* "$APP/" 2>/dev/null
 [ -f "$PREV/VERSION" ] || rm -f "$APP/VERSION"
 cp "$PREV"/bin/*.sh "$BIN/" 2>/dev/null
+pkill -f "^/usr/bin/python3 server.py$" || true   # claude-board-server.sh starts the old one again
+for _ in $(seq 1 20); do healthy "$OLD" && break; sleep 2; done
 result false "$OLD" "Version $WANT didn't start, so the board went back to $OLD"
-pkill -f "^/usr/bin/python3 server.py$" || true
 echo "[update] restored $OLD"
+tidy
 exit 1

@@ -116,6 +116,38 @@ class ServerTest(unittest.TestCase):
         self.s.install_update()  # older: does nothing
         self.assertEqual(self.s.update["state"], "idle")
 
+    def test_update_button_hands_over_to_the_release(self):
+        import tarfile, tempfile
+        from pathlib import Path
+        src = Path(tempfile.mkdtemp())
+        root = src / "claude-board-999.0.0"
+        (root / "pi" / "bin").mkdir(parents=True)
+        (root / "pi" / "bin" / "claude-board-update.sh").write_text("#!/bin/bash\n")
+        tb = src / "claude-board-999.0.0.tar.gz"
+        with tarfile.open(tb, "w:gz") as t:
+            t.add(root, arcname=root.name)
+        calls = []
+        s = self.s
+        real = s.release.download, s.subprocess.Popen
+        s.release.download = lambda info, folder: Path(__import__("shutil").copy(tb, folder))
+        s.subprocess.Popen = lambda args, **kw: calls.append((args, kw))
+        try:
+            s.update["latest"] = {"version": "999.0.0"}
+            status, _ = self.board.local_post("/api/update/install")
+            self.assertEqual(status, 200)
+            for _ in range(50):
+                if calls or s.update["state"] == "failed":
+                    break
+                time.sleep(0.1)
+        finally:
+            s.release.download, s.subprocess.Popen = real
+        self.assertEqual(s.update["state"], "installing", s.update["message"])
+        args, kw = calls[0]
+        self.assertTrue(args[1].endswith("claude-board-999.0.0/pi/bin/claude-board-update.sh"))
+        self.assertEqual(args[3], "999.0.0")
+        self.assertTrue(kw["start_new_session"])
+        self.assertTrue(args[2].startswith(str(s.UPDATES)))
+
     def test_health_reports_the_version(self):
         _, h = self.board.request("GET", "/api/health")
         self.assertEqual(h["version"], self.s.APP_VERSION)
