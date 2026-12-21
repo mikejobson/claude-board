@@ -914,10 +914,9 @@ let builtVersion = null;   // the version this page was loaded from; after an up
 function applyBoard(b) {
   if (b.app?.version) {
     if (builtVersion && builtVersion !== b.app.version) return setTimeout(() => location.reload(), 1500);
-    // The screen can be left off by a page that has gone (a reload or restart while asleep).
-    if (!builtVersion && b.screen?.on === false && !screenOff) setScreen(true);
     builtVersion = b.app.version;
   }
+  if (screenOff && b.screen?.on) setScreen(false);   // the server restarted meanwhile, and that wakes the monitor
   data.app = b.app;
   const pairingChanged = JSON.stringify(data.pairing || null) !== JSON.stringify(b.pairing || null);
   data.pairing = b.pairing || null;
@@ -1817,6 +1816,7 @@ pollWeather(); setInterval(pollWeather, 300_000);
 setInterval(buildTicker, 60_000);
 goPage(PAGES.includes(params.get("page")) ? params.get("page") : "home");
 if (sessionStorage.getItem("asleep")) sleepNow();
+else setScreen(true);   // it may have been left off when the board was restarted while asleep
 setTimeout(function fresh() {   // a clean start now and then, but not under someone using an app
   if (isApp(page) && !saverOn) return setTimeout(fresh, 10 * 60_000);
   location.reload();

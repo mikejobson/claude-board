@@ -182,6 +182,11 @@ Claude Code is busy, and an alert or a touch brings the screen back. Add
 mode. A tap wakes it, and does nothing else. So does Claude needing you, if those
 alerts are on. Sessions that are busy or finish don't.
 
+Some monitors keep their backlight on without a signal, so the board also tells
+the monitor to sleep, over the HDMI cable (DDC/CI: brightness to 0 and power
+off), and puts its brightness back when it wakes. Monitors that don't take
+commands just lose their signal. Night mode's **Screen off** does the same.
+
 ## Weather warnings
 
 - **Official:** in Europe from MeteoAlarm's feed for your country, keeping

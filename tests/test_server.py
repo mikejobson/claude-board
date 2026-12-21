@@ -93,6 +93,23 @@ case "$1" in --on) echo on > "{state}";; --off) echo off > "{state}";; *) echo "
         time.sleep(1)
         self.assertEqual(now(), "on")   # and it's left alone once it's meant to be on
 
+    def test_the_monitor_sleeps_and_gets_its_brightness_back(self):
+        s, panel = self.s, {0x10: 70, 0xD6: 1}
+        s.monitors = lambda: ["/dev/i2c-1"]
+        s.monitor_get = lambda bus, k: panel[k]
+        s.monitor_set = lambda bus, k, v: panel.__setitem__(k, v) or True
+        s.backlight(False)
+        s.backlight(False)   # again, as when it reconnects: the brightness to put back stays the first one
+        self.assertEqual(panel, {0x10: 0, 0xD6: 4})
+        self.assertEqual(s.read_json(s.PANEL), {"/dev/i2c-1": 70})
+        s.backlight(True)
+        self.assertEqual(panel, {0x10: 70, 0xD6: 1})
+        self.assertFalse(s.PANEL.exists())
+        s.monitor_get = lambda bus, k: None   # one that takes no commands is left alone
+        s.backlight(False)
+        self.assertEqual(panel, {0x10: 70, 0xD6: 1})
+        self.assertFalse(s.PANEL.exists())
+
     # ---- apps
     def test_apps(self):
         save = lambda apps: self.board.local_post("/api/settings", {"apps": apps})

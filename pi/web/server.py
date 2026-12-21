@@ -22,6 +22,8 @@ board shows for 10 minutes after you tap Pair), /api/push (which needs a paired
 computer's key), and, with "remote" on, the settings page (which needs the PIN).
 Everything else answers only to the Pi itself.
 """
+import fcntl
+import glob
 import hashlib
 import hmac
 import html
@@ -58,6 +60,7 @@ news = {"releases": [], "news": [], "fetched_at": None, "errors": []}
 CONFIG = ROOT / "config.json"
 MACHINES = ROOT / "machines.json"          # paired computers and their keys; never served
 MDATA = ROOT / "data" / "machines"         # the latest upload from each computer
+PANEL = ROOT / "data" / "brightness.json"  # the monitors' brightness while they sleep, to put back
 UPDATES = ROOT / ".update"                 # downloads, and the outcome of the last update
 APP_VERSION = release.local_version(ROOT) or release.local_version(ROOT.parent.parent) or "0.0.0"
 UPDATE_EVERY = 12 * 3600
@@ -811,6 +814,84 @@ def host_info():
     return _host["info"]
 
 
+# Some monitors leave the backlight on when their signal stops. Most take commands over the HDMI cable
+# (DDC/CI): brightness is setting 0x10; power is 0xD6, where 1 is on and 4 off.
+BRIGHTNESS, POWER = 0x10, 0xD6
+
+
+def monitors():
+    """The i2c devices of the connected monitors, such as ["/dev/i2c-13"]."""
+    out = []
+    for link in sorted(glob.glob("/sys/class/drm/card*-*/ddc")):
+        try:
+            if (Path(link).parent / "status").read_text().strip() == "connected":
+                out.append("/dev/" + os.path.basename(os.path.realpath(link)))
+        except OSError:
+            pass
+    return out
+
+
+def ddc(bus, message, answer=0):
+    """Send a DDC/CI message; returns the answer, or None if the monitor doesn't take them."""
+    data = [0x51, 0x80 | len(message), *message]
+    check = 0x6E
+    for b in data:
+        check ^= b
+    for _ in range(4):   # monitors miss one now and then
+        try:
+            fd = os.open(bus, os.O_RDWR)
+            try:
+                fcntl.ioctl(fd, 0x0703, 0x37)   # I2C_SLAVE: the monitor's address
+                os.write(fd, bytes(data + [check]))
+                time.sleep(0.06)
+                return os.read(fd, answer) if answer else b""
+            finally:
+                os.close(fd)
+        except OSError:
+            time.sleep(0.1)
+    return None
+
+
+def monitor_get(bus, setting):
+    r = ddc(bus, [0x01, setting], 12)
+    return r[8] << 8 | r[9] if r and len(r) >= 10 and r[2] == 2 and r[3] == 0 and r[4] == setting else None
+
+
+def monitor_set(bus, setting, value):
+    return ddc(bus, [0x03, setting, value >> 8, value & 255]) is not None
+
+
+def backlight(on, power=True):
+    """Put the monitors to sleep, backlight and all, or wake them with the brightness they had.
+    power=False only dims them."""
+    saved = read_json(PANEL, {}) or {}
+    if on:
+        for bus, value in list(saved.items()):
+            monitor_set(bus, POWER, 1)
+            for _ in range(5):   # it may need a moment to wake up
+                monitor_set(bus, BRIGHTNESS, value)
+                if monitor_get(bus, BRIGHTNESS) == value:
+                    del saved[bus]
+                    break
+                time.sleep(0.3)
+        if saved:
+            write_json(PANEL, saved)   # try again next time
+        else:
+            PANEL.unlink(missing_ok=True)
+        return
+    for bus in monitors():
+        now = monitor_get(bus, BRIGHTNESS)
+        if now is None:
+            continue   # doesn't take commands
+        if now and bus not in saved:
+            saved[bus] = now
+            write_json(PANEL, saved)   # first, as the monitor remembers its brightness through a power cut
+        if bus in saved:
+            monitor_set(bus, BRIGHTNESS, 0)
+            if power:
+                monitor_set(bus, POWER, 4)
+
+
 def wlopm(*args):
     return subprocess.run(["wlopm", *args], capture_output=True, text=True, timeout=5)
 
@@ -824,7 +905,11 @@ def set_screen(on):
             screen["error"] = "wlopm or the desktop session isn't available"
         else:
             try:
+                if not on:   # dim it first: monitors ignore commands for a few seconds around losing the signal
+                    backlight(False, power=False)
                 screen["error"] = wlopm("--on" if on else "--off", "*").stderr.strip()[:200] or None
+                if on:
+                    backlight(True)
                 if not on:
                     threading.Thread(target=keep_off, args=(screen_turn[0],), daemon=True).start()
             except Exception as e:
@@ -835,7 +920,7 @@ def set_screen(on):
 def keep_off(turn):
     """Some monitors disconnect for a moment a few seconds after their signal stops, and the desktop turns
     them on when they're back. Turn the screen off again when that happens, until someone wakes it."""
-    again, quick = 0, time.time() + 15
+    again, asked, quick, look = 0, 0, time.time() + 15, time.time() + 4
     while again < 10:   # one that won't stay off shouldn't flash all night
         time.sleep(0.2 if time.time() < quick else 2)
         with screen_lock:
@@ -844,7 +929,12 @@ def keep_off(turn):
             try:   # wlopm lists each output and its state: "HDMI-A-1 on"
                 if any(line.split()[-1:] == ["on"] for line in wlopm().stdout.splitlines()):
                     wlopm("--off", "*")
-                    again, quick = again + 1, time.time() + 15
+                    again, quick, look = again + 1, time.time() + 15, time.time() + 4
+                elif time.time() > look and asked < 10:   # it has settled: switch it off, and see that it stays so
+                    look = time.time() + 4
+                    if any(monitor_get(bus, POWER) == 1 for bus in monitors()):
+                        backlight(False)
+                        asked += 1
             except Exception:
                 pass
     screen["error"] = "The screen keeps turning itself back on"
@@ -1083,6 +1173,8 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     MDATA.mkdir(parents=True, exist_ok=True)
+    if PANEL.exists():   # stopped while the monitor was asleep
+        threading.Thread(target=backlight, args=(True,), daemon=True).start()
     threading.Thread(target=refresh_loop, daemon=True).start()
     threading.Thread(target=weather_loop, daemon=True).start()
     threading.Thread(target=update_loop, daemon=True).start()

@@ -7,7 +7,7 @@ first few lines when it offers the update. Keep them short and about what change
 
 - Your own web apps on the board, full screen: add Home Assistant or others in Settings, Apps, then swipe to them past Weather or from Home.
 - In an app, swipe in from the left or right edge for the next one, or up from the bottom edge for the board. Alerts still show on top.
-- Sleep, under More, turns the screen off. A tap wakes it, and so does Claude needing you.
+- Sleep, under More, turns the screen and its backlight off. A tap wakes it, and so does Claude needing you.
 - The on-screen keyboard has capitals and symbols, and works inside apps, for signing in.
 - Swiping between pages is more reliable on touchscreens.
 

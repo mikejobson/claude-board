@@ -53,6 +53,12 @@ Screen off uses `wlopm`. Check it's installed (`which wlopm`; to install it:
 `sudo apt install wlopm`). Some HDMI screens ignore the standby signal: then
 the board shows black instead, which uses little power on most panels.
 
+## The backlight stays on when the screen is off
+
+The board tells the monitor to sleep over the HDMI cable. That needs a monitor
+with DDC/CI (sometimes a setting in its own menu) and the Pi's user in the `i2c`
+group: `sudo usermod -aG i2c $USER`, then restart the Pi.
+
 ## The screen comes back on by itself
 
 Some monitors disconnect for a moment a few seconds after they're turned off, and
