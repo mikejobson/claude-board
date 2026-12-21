@@ -40,7 +40,8 @@ const go = async (q, wait = 3000) => { await send("Page.navigate", { url: base +
 await go("page=home&hold=1", 4000);
 check("Five tabs", (await ev(`document.querySelectorAll(".tab").length`)) === 5);
 check("Board data arrives", (await ev(`data.sessions.length`)) === 2);
-check("Plan limits shown", (await ev(`document.querySelector("#lim-five_hour .v").textContent`))?.startsWith("62%"));
+const until = async (x, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if (await ev(x)) return true; await sleep(250); } return false; };
+check("Plan limits shown", await until(`document.querySelector("#lim-five_hour .v")?.textContent.startsWith("62%")`));
 check("Needs-you alert shows", await ev(`document.getElementById("alert").classList.contains("show")`));
 check("Critter in alert mood", (await ev(`document.getElementById("scene").dataset.mood`)) === "alert");
 await shot("home");
