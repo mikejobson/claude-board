@@ -10,9 +10,6 @@ first few lines when it offers the update. Keep them short and about what change
 - Sleep, under More, turns the screen and its backlight off. A tap wakes it, and so does Claude needing you.
 - The on-screen keyboard has capitals and symbols, and works inside apps, for signing in.
 - Swiping between pages is more reliable on touchscreens.
-
-## 0.7.3
-
 - A computer that has gone to sleep no longer looks busy, so the screensaver starts when it should.
 - "Needs you" clears when you press Esc at a permission prompt (Claude Code 2.1.335 or later).
 - Opus 5.6 and Sonnet 5.6 have their own names and prices; Haiku 5.5 is priced right for prompts over 100k tokens.
