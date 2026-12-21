@@ -47,7 +47,7 @@ Plan limits are only available through Claude Code: its status line receives
 `rate_limits.five_hour` and `rate_limits.seven_day`, each with
 `used_percentage` and `resets_at`, on Pro and Max plans, once a session has had
 its first reply. If you haven't used Claude Code for a while the numbers are
-from your last session; the box shows how old they are, and after the reset
+from your last session (tap the limits to see how old they are), and after the reset
 time passes it shows the full allowance.
 
 ### Usage and cost

@@ -8,7 +8,7 @@ matches your local weather.
 
 > Unofficial. This is a personal project and isn't made, endorsed or supported by Anthropic.
 
-![Home: the critter's weather scene and the plan limits as battery boxes](docs/screenshots/home.png)
+![Home: the critter's weather scene with the plan limits at the bottom right](docs/screenshots/home.png)
 
 | Sessions | A session needs you | Weather, with warnings |
 |---|---|---|
@@ -31,7 +31,7 @@ matches your local weather.
   worries, in a scene that follows the weather where you are: sun, moon and
   stars, cloud, rain (it gets an umbrella), snow, fog, wind and
   thunderstorms, and sunglasses on warm days. Your 5-hour and weekly plan
-  limits are battery-style boxes.
+  limits sit in a small panel at the bottom right; tap it for details.
 - **Sessions:** every Claude Code session on every paired computer: working
   (and on what, such as "Editing index.html"), waiting for you, finished, or
   idle, with how long, its tokens today and its model.

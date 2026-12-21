@@ -54,7 +54,7 @@
   .page > * { min-height: 0; }
 
   /* ---------- Home ---------- */
-  .p-home { grid-template-columns: 1fr 470px; }
+  .p-home { grid-template-columns: 1fr; }
   .scene { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line);
     background: radial-gradient(ellipse at 80% 0%, #2b211d 0%, transparent 55%), linear-gradient(#181716, #1f1d1b 70%); }
   .scene.day { background: radial-gradient(ellipse at 82% 8%, #3a2a22 0%, transparent 55%), linear-gradient(#201c1a, #262320 70%); }
@@ -142,32 +142,18 @@
   @keyframes heart { 0% { opacity: 0; transform: translateY(0) scale(.4); } 30% { opacity: 1; transform: translateY(-30px) scale(1.2); }
     100% { opacity: 0; transform: translateY(-80px) scale(1); } }
 
-  .cells { display: grid; grid-template-rows: 1fr 1fr; gap: 16px; }
-  .cell { padding: 22px 26px 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
-  .cell::before { content: ""; position: absolute; inset: auto -40px -80px auto; width: 220px; height: 220px; border-radius: 50%;
-    background: radial-gradient(color-mix(in srgb, var(--state) 16%, transparent), transparent 70%); }
-  .batt { position: relative; height: 92px; margin-right: 18px; border: 4px solid color-mix(in srgb, var(--state) 55%, var(--line));
-    border-radius: 16px; padding: 7px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
-  .batt::after { content: ""; position: absolute; right: -16px; top: 26px; width: 10px; height: 32px; border-radius: 0 6px 6px 0;
-    background: color-mix(in srgb, var(--state) 55%, var(--line)); }
-  .batt i { border-radius: 6px; background: var(--panel2); transition: background .35s, box-shadow .35s; position: relative; overflow: hidden; }
-  .batt i.on { background: var(--state); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--state) 70%, transparent); }
-  /* One shine per battery, sweeping across the lit segments every 8 s. */
-  .sheen { position: absolute; left: 7px; top: 7px; bottom: 7px; width: 0; border-radius: 6px; overflow: hidden; pointer-events: none; }
-  .sheen::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 120px;
-    background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.3) 50%, transparent 80%);
-    transform: translateX(-130px); animation: shine 8s steps(64) infinite; }
-  @keyframes shine { 0% { transform: translateX(-130px); } 25%, 100% { transform: translateX(460px); } }
-  .cell.low .batt i.on { animation: lowblink 1.4s steps(2) infinite; }
-  @keyframes lowblink { 50% { opacity: .45; } }
-  .cell .row1 { display: flex; justify-content: space-between; align-items: baseline; }
-  .cell .row2 { display: flex; justify-content: space-between; align-items: flex-end; }
-  .cell .pct { font-size: 64px; font-weight: 750; line-height: .9; font-variant-numeric: tabular-nums; color: var(--state); }
-  .cell .pct small { font-size: 20px; color: var(--muted); font-weight: 600; margin-left: 8px; }
-  .cell .reset { text-align: right; font-size: 16px; color: var(--muted); line-height: 1.45; }
-  .cell .reset b { color: var(--text); font-size: 20px; font-weight: 650; }
-  .cell .asof { font-size: 12.5px; color: var(--muted); }
-  .cell.empty .pct { font-size: 34px; color: var(--muted); }
+  /* plan limits: a small panel at the bottom right of the scene */
+  .limits { position: absolute; right: 26px; bottom: 76px; width: 330px; padding: 16px 20px 18px; display: grid; gap: 14px;
+    background: rgba(20,19,18,.72); border: 1px solid var(--line); border-radius: 16px; z-index: 2; }
+  .lim .lt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .lim .k { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .lim .k em { font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none; margin-left: 4px; }
+  .lim .v { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1; }
+  .lim .v small { font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .lim .lbar { display: block; height: 8px; padding: 0; border: 0; border-radius: 4px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
+  .lim .lbar i { display: block; height: 8px; width: 0; border-radius: 4px; background: var(--clay); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .lim.low .v { color: var(--critical); }
+  .lim.empty .v { font-size: 15px; color: var(--muted); font-weight: 600; }
 
 
   /* ---------- weather ---------- */
@@ -548,6 +534,10 @@
         <div class="h"><div class="v" id="h-msgs">–</div><div class="k">responses</div></div>
       </div>
       <div class="ground"></div>
+      <div class="limits rise" style="--i:1">
+        <div class="lim" id="lim-five_hour" data-limit="five_hour"></div>
+        <div class="lim" id="lim-seven_day" data-limit="seven_day"></div>
+      </div>
       <div class="walker">
         <div class="bubble" id="bubble">Waking up…</div>
         <div class="flipper">
@@ -575,10 +565,6 @@
         <span class="conf" style="left:0;top:0;--dx:-70px;color:#e5484d;animation-delay:1.2s">♥</span><span class="conf" style="left:100px;top:-70px;--dx:20px;color:#e8b339;animation-delay:1.5s">■</span>
         </div>
       </div>
-    </div>
-    <div class="cells">
-      <section class="panel cell tile-tap rise" id="lim-five_hour" data-limit="five_hour" style="--i:1"></section>
-      <section class="panel cell tile-tap rise" id="lim-seven_day" data-limit="seven_day" style="--i:2"></section>
     </div>
   </section>
 
@@ -816,8 +802,9 @@ async function pollStatus() {
   }
 }
 
-// ---------- plan limits (battery cells) ----------
+// ---------- plan limits (small bars on Home) ----------
 const LIMIT_NAMES = { five_hour: "Current session · 5 hours", seven_day: "This week · 7 days" };
+const LIMIT_SHORT = { five_hour: "Session", seven_day: "Week" };
 function limitLeft(key) {
   const w = data.usage?.plan?.rate_limits?.[key];
   if (!w) return { w, left: null, reset: false };
@@ -829,39 +816,19 @@ function renderLimits(replay) {
   for (const key of ["five_hour", "seven_day"]) {
     const el = $("lim-" + key);
     const { w, left, reset } = limitLeft(key);
-    el.style.setProperty("--state", `var(${leftColor(left)})`);
-    el.classList.toggle("empty", left == null);
-    el.classList.toggle("low", left != null && left <= 20);
     if (!el.dataset.built) {
-      el.innerHTML = `<div class="row1"><span class="label">${LIMIT_NAMES[key]}</span><span class="asof"></span></div>
-        <div class="batt">${"<i></i>".repeat(10)}<span class="sheen"></span></div>
-        <div class="row2"><div class="pct">–</div><div class="reset"></div></div>`;
+      el.innerHTML = `<div class="lt"><span class="k">${LIMIT_SHORT[key]}<em></em></span><span class="v">–</span></div><div class="lbar"><i></i></div>`;
       el.dataset.built = 1;
     }
-    const segs = [...el.querySelectorAll(".batt i")];
-    const lit = left == null ? 0 : Math.max(left > 0 ? 1 : 0, Math.round(left / 10));
-    el.querySelector(".sheen").style.width = `calc(${lit * 10}% - ${lit ? 14 : 0}px)`;
-    if (replay) segs.forEach(s => { s.style.transitionDelay = "0s"; s.classList.remove("on"); });
-    segs.forEach((s, i) => {
-      const on = i < lit;
-      if (s.classList.contains("on") !== on) {
-        s.style.transitionDelay = (replay ? 350 : 0) + i * 90 + "ms";
-        if (replay) setTimeout(() => s.classList.toggle("on", on), 20); else s.classList.toggle("on", on);
-      }
-    });
-    const pctEl = el.querySelector(".pct");
-    if (left == null) {
-      pctEl.innerHTML = "No data yet"; pctEl.dataset.v = 0;
-      el.querySelector(".reset").innerHTML = "Use Claude Code<br>on a paired computer";
-      el.querySelector(".asof").textContent = "";
-      continue;
-    }
+    el.classList.toggle("empty", left == null);
+    el.classList.toggle("low", left != null && left <= 10);
+    const bar = el.querySelector(".lbar i"), v = el.querySelector(".v"), note = el.querySelector(".k em");
+    if (replay) { bar.style.transition = "none"; bar.style.width = "0"; bar.offsetWidth; bar.style.transition = ""; }
+    if (left == null) { v.textContent = "No data yet"; note.textContent = ""; bar.style.width = "0"; v.dataset.v = ""; continue; }
     const target = Math.round(left);
-    if (replay || Number(pctEl.dataset.v) !== target || !pctEl.dataset.v || pctEl.textContent.startsWith("No"))
-      countTo(pctEl, target, v => `${Math.round(v)}%<small>left</small>`, replay ? 0 : undefined);
-    el.querySelector(".reset").innerHTML = reset ? "<b>Reset!</b><br>Full allowance"
-      : `Resets in <b>${until(w.resets_at)}</b><br>${new Date(w.resets_at * 1000).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
-    el.querySelector(".asof").textContent = ago(data.usage.plan.captured_at * 1000);
+    setTimeout(() => bar.style.width = target + "%", replay ? 350 : 0);
+    if (replay || v.dataset.v !== String(target)) { countTo(v, target, n => `${Math.round(n)}%<small>left</small>`, replay ? 0 : undefined); v.dataset.v = target; }
+    note.textContent = reset ? "· full again" : `· resets in ${until(w.resets_at)}`;
   }
 }
 // ---------- Claude Code usage ----------
@@ -1574,7 +1541,7 @@ function showLimit(key) {
   const w = data.usage?.plan?.rate_limits?.[key];
   const body = w ? `<div class="desc">${Math.round(w.used_percentage)}% used, resets ${esc(fmtTime(w.resets_at * 1000))} (in ${until(w.resets_at)}).</div>` : "";
   openSheet("--clay", `<h3>${LIMIT_NAMES[key]}</h3><div class="meta">Claude plan usage limit</div><div class="scroll">${body}
-    <div class="desc">Claude Code reports these numbers after each response, through its status line. If you haven't used Claude Code recently they can be out of date; the time in the corner of each box shows how old they are.</div></div>`);
+    <div class="desc">Claude Code reports these numbers after each response, through its status line. If you haven't used Claude Code recently they can be out of date.${data.usage?.plan?.captured_at ? ` These were reported ${ago(data.usage.plan.captured_at * 1000)}.` : ""}</div></div>`);
 }
 function actOn(it) {
   if (!it) return;
