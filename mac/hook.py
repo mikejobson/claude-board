@@ -65,6 +65,19 @@ def project_of(cwd):
     return base(cwd)
 
 
+def start_dir(ev):
+    """The folder the session started in: the first cwd in its transcript, else the current one."""
+    try:
+        with open(ev.get("transcript_path") or "", encoding="utf-8") as f:
+            for _, line in zip(range(40), f):
+                cwd = json.loads(line).get("cwd")
+                if cwd:
+                    return cwd
+    except (OSError, ValueError):
+        pass
+    return ev.get("cwd")
+
+
 def update(s, ev, now):
     """Apply one hook event to session s. Returns True if the board should hear about it now."""
     name = ev.get("hook_event_name")
@@ -108,8 +121,8 @@ def update(s, ev, now):
                  turn_secs=round(now - start) if start else None,
                  activity="Stopped with an error" if name == "StopFailure" else "Finished", detail="")
         s.pop("turn_start", None)
-    if ev.get("cwd") and not s.get("project"):   # the folder the session started in; it keeps that name
-        s["project"] = project_of(ev["cwd"])
+    if not s.get("project"):   # named after the folder the session started in, and keeps that name
+        s["project"] = project_of(start_dir(ev))
     s["updated"] = now
     return (s.get("state"), s.get("kind")) != before
 
