@@ -92,6 +92,12 @@ await ev(`dismissed.add(alertKey); updateAlerts(); data.sessions = []; sleepNow(
 await send("Page.reload"); await sleep(1200);
 check("It's still asleep after a reload, unless Claude needs you", await ev(`!!asleep || !!alertKey`));
 await ev(`if (saverOn) stopSaver(); true`);
+// A window bigger than the screen, as a monitor that reconnects can leave it: everything stays on the screen.
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await ev(`openMore(); showUsage(); document.getElementById("alert").className = "alert show"; BoardKeys.open({ key() {} }); true`); await sleep(500);
+const out = await ev(`["#moremenu", "#sheet", "#overlay", "#alert", "#night", ".osk"].filter(q => { const b = document.querySelector(q).getBoundingClientRect(); return !b.width || b.left < 0 || b.top < 0 || b.right > 1280 || b.bottom > 800; }).join(" ")`);
+check("Menus, dialogs and alerts stay on the screen in a bigger window", out === "", out);
+await ev(`BoardKeys.close(); closeMore(); closeSheet(); updateAlerts(); true`);
 // The settings from another computer, with the PIN, in a desktop-sized window.
 const remote = base.replace("127.0.0.1", "board.test") + "settings";
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
