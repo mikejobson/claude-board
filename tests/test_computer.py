@@ -146,5 +146,43 @@ print(update.follow({newer!r}))
         self.assertNotIn("statusLine", settings)
 
 
+    def test_get_script(self):
+        """get.sh, with a stand-in curl serving a local release: installs a good one, refuses a tampered one."""
+        h = self.home
+        rel = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, rel, True)
+        root = rel / "claude-board-1.2.3"
+        for part in ("mac", "pi", "shared"):
+            shutil.copytree(REPO / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(REPO / "install.sh", root)
+        (root / "VERSION").write_text("1.2.3\n")
+        tarball = rel / "claude-board-1.2.3.tar.gz"
+        with tarfile.open(tarball, "w:gz") as tar:
+            tar.add(root, arcname=root.name)
+        import hashlib
+        sums = rel / "SHA256SUMS"
+        sums.write_text(f"{hashlib.sha256(tarball.read_bytes()).hexdigest()}  {tarball.name}\n")
+        (h.bin / "curl").write_text(f"""#!/bin/bash
+# stand-in for curl: latest -> v1.2.3, downloads come from {rel}
+out="" url="" eff=0
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -w) eff=1; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+if [ $eff = 1 ]; then printf '%s' "https://github.com/x/y/releases/tag/v1.2.3"; exit 0; fi
+cp "{rel}/${{url##*/}}" "$out"
+""")
+        (h.bin / "curl").chmod(0o755)
+        board = Board()
+        self.addCleanup(board.close)
+        _, start = board.local_post("/api/pair/start")
+        r = h.run(["bash", str(REPO / "get.sh"), "--pair", f"127.0.0.1:{board.port}", "--name", "Fetched"],
+                  stdin=start["pairing"]["code"] + "\n")
+        self.assertIn("Checksum OK", r.stdout)
+        self.assertEqual((h.dir / ".claude-board" / "VERSION").read_text().strip(), "1.2.3")
+        with open(tarball, "ab") as f:
+            f.write(b"tampered")
+        r = h.run(["bash", str(REPO / "get.sh"), "--uninstall"], check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("doesn't match its checksum", r.stderr)
+        self.assertTrue((h.dir / ".claude-board").exists())  # nothing ran
+
 if __name__ == "__main__":
     unittest.main()

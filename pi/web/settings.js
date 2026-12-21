@@ -173,14 +173,16 @@
         return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${seen == null ? "Nothing received yet" : "Last upload " + ago(seen)}${m.hooks_at ? "" : " · no session alerts yet"}</span></div>
           ${state.local ? `<button class="set-btn small ${removing === m.id ? "danger" : ""}" data-remove="${esc(m.id)}">${removing === m.id ? "Tap to remove" : "Remove"}</button>` : ""}</div>`;
       }).join("") || `<div class="set-quiet">No computers paired yet.</div>`;
-      const cmds = addresses().slice(0, 3).map(a => `<code>./install.sh --pair ${esc(a)}</code>`).join("");
+      const repo = app?.repo || "mikejobson/claude-board", addrs = addresses();
+      const get = a => `curl -fsSL https://raw.githubusercontent.com/${esc(repo)}/main/get.sh | bash -s -- --pair ${esc(a)}`;
       const tail = (state.host || {}).tailscale_name || (state.host || {}).tailscale_ip;
       let pair;
       if (p && p.until > now) pair = `<span class="set-label">Pair a computer</span><div class="set-pair">
           <div class="set-code"><b>${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</b><small>code for the next<br>${Math.max(1, Math.round((p.until - now) / 60))} min</small></div>
-          <div class="set-note">On the computer, get the claude-board folder (git clone https://github.com/mikejobson/claude-board), and in it run one of these, then type the code:</div>
-          ${cmds}
-          <div class="set-note">${tail ? "The Tailscale name works from anywhere on your tailnet; the others only at home." : "Any of these works. With Tailscale on this Pi, its Tailscale name would work from anywhere too."}</div>
+          <div class="set-note">On the computer, open Terminal, run this, then type the code. It's in the README at github.com/${esc(repo)} to copy.</div>
+          <code class="set-cmd">${get(addrs[0] || "your-pi.local")}</code>
+          ${addrs.length > 1 ? `<div class="set-note">Other addresses for this board: ${addrs.slice(1, 3).map(a => `<code>${esc(a)}</code>`).join(", ")}.
+            ${tail ? "The Tailscale name works from anywhere on your tailnet; the others only at home." : "With Tailscale on this Pi, its Tailscale name would work from anywhere too."}</div>` : ""}
           <button class="set-btn" data-pair="0">Cancel</button></div>`;
       else pair = `<span class="set-label">Pair a computer</span>
           <div class="set-note">Each computer you pair sends its Claude Code usage and sessions here. The board adds them all up, and shows each one's sessions.</div>

@@ -89,12 +89,10 @@ You need a Raspberry Pi with Raspberry Pi OS (desktop, labwc), a 1280×800
 screen (ideally touch), and a Mac or Linux computer running Claude Code. The
 plan limit boxes need a Pro or Max plan.
 
-Turn on SSH on the Pi, then on your computer:
+Turn on SSH on the Pi, then in Terminal on your computer:
 
 ```bash
-git clone https://github.com/mikejobson/claude-board.git
-cd claude-board
-./install.sh pi@your-pi.local
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- pi@your-pi.local
 ```
 
 That one command installs the board on the Pi over SSH and starts it, sets up
@@ -105,12 +103,15 @@ To add another computer, no SSH needed: on the board open **More → Settings �
 Computers → Pair a computer**, then on the other computer:
 
 ```bash
-git clone https://github.com/mikejobson/claude-board.git
-cd claude-board
-./install.sh --pair your-pi.local      # or its IP address, or its Tailscale name
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- --pair your-pi.local
 ```
 
-and type the code the board shows. Full steps are in [docs/setup.md](docs/setup.md).
+(or the board's IP address, or its Tailscale name) and type the code the board shows.
+
+These download the latest release from GitHub, check it against its published
+checksums, and run its `install.sh`; nothing is left behind but the install.
+Rather read it first, or work from a clone? `git clone` this repo and run
+`./install.sh` with the same options. Full steps are in [docs/setup.md](docs/setup.md).
 
 ## Docs
 

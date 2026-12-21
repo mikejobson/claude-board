@@ -211,7 +211,7 @@ def update_state():
             "published": latest.get("published"), "url": latest.get("url"),
             "available": release.newer(latest.get("version"), APP_VERSION),
             "checked_at": update["checked_at"], "error": update["error"], "state": update["state"],
-            "message": update["message"], "last": last}
+            "message": update["message"], "last": last, "repo": release.REPO}
 
 
 def install_update():

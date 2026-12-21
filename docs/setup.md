@@ -25,11 +25,15 @@ ssh pi@your-pi.local true
 
 ## 2. Install, from your main computer
 
+In Terminal:
+
 ```bash
-git clone https://github.com/mikejobson/claude-board.git
-cd claude-board
-./install.sh pi@your-pi.local
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- pi@your-pi.local
 ```
+
+That downloads the latest release from GitHub, checks it against the release's
+`SHA256SUMS`, and runs its installer. To read everything first, clone the repo
+instead and run `./install.sh pi@your-pi.local` in it; it's the same installer.
 
 On the Pi, in one SSH login (it may ask for the Pi's password), this:
 
@@ -60,15 +64,15 @@ To name the computer differently on the board, add `--name "Studio"`.
 
 No SSH needed. On the board, open **More → Settings → Computers** and tap
 **Pair a computer**. It shows a 6-digit code, good for 10 minutes and one
-computer, and the commands to run. On the other computer:
+computer, and the command to run. In Terminal on the other computer:
 
 ```bash
-git clone https://github.com/mikejobson/claude-board.git
-cd claude-board
-./install.sh --pair your-pi.local
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- --pair your-pi.local
 ```
 
-and type the code. Any of the board's addresses works: its `.local` name, its
+and type the code. That downloads the latest release from GitHub, checks it
+against the release's `SHA256SUMS`, and runs its `install.sh --pair`. With a clone
+of the repo, `./install.sh --pair your-pi.local` in it does the same. Any of the board's addresses works: its `.local` name, its
 IP address or, with Tailscale, its Tailscale name. The computer keeps all of
 them and uses whichever answers.
 
@@ -162,12 +166,14 @@ are kept. Your computers then update themselves to the same version after their 
 **Check** shows which version each one is on. See [Releasing](releasing.md#how-updates-work)
 for the details.
 
-To update by hand instead, pull the repo and run the installer again:
+To update by hand instead, run the installer again. It keeps your pairing:
 
 ```bash
-git pull && ./install.sh pi@your-pi.local     # the Pi and this computer
-git pull && ./install.sh --update             # another computer, already paired
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- --update             # a computer, already paired
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- pi@your-pi.local     # the Pi and this computer
 ```
+
+or, from a clone, `git pull` and then `./install.sh --update` or `./install.sh pi@your-pi.local`.
 
 Installs from before pairing existed uploaded over SSH. Running the new
 installer pairs the computer and removes the old upload key from the Pi.
@@ -177,9 +183,10 @@ installer pairs the computer and removes the old upload key from the Pi.
 A computer:
 
 ```bash
-./install.sh --uninstall
+curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- --uninstall
 ```
 
+(or `./install.sh --uninstall` from a clone).
 That removes the collector, the status line, the hooks and `~/.claude-board`.
 Then remove it from the board: **More → Settings → Computers → Remove**.
 

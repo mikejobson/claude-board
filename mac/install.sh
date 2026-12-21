@@ -210,7 +210,8 @@ else echo "That failed; see $BOARD/collect.log. It retries every 2 minutes."; fi
 cat <<EOF
 
 All set. On the board, open More, then Settings, to set your weather location,
-alerts and night mode, and to check the connection. To add another computer,
-copy this folder to it and run:  ./install.sh --pair <the board's address>
+alerts and night mode, and to check the connection. To add another computer, run
+this on it (the board shows the code: More, Settings, Computers, Pair a computer):
+  curl -fsSL https://raw.githubusercontent.com/mikejobson/claude-board/main/get.sh | bash -s -- --pair <the board's address>
 Restart any Claude Code sessions that are already open, so they pick up the hooks.
 EOF

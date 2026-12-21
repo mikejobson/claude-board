@@ -56,6 +56,12 @@ await ev(`settingsUI.open("check"); true`); await sleep(1500);
 const ver = await ev(`document.querySelector(".set-ver b")?.textContent`);
 check("Version shown in Settings", ver === process.env.BOARD_VERSION, ver);
 await shot("settings-check");
+await ev(`dismissed.add(alertKey); updateAlerts(); settingsUI.open("computers"); true`); await sleep(1200);
+await ev(`document.querySelector('[data-pair="1"]')?.click(); true`);
+check("Pairing shows a code and the install command", await until(`/^\\d{3} \\d{3}$/.test(document.querySelector(".set-code b")?.textContent || "")
+  && (document.querySelector(".set-cmd")?.textContent || "").includes("/main/get.sh | bash -s -- --pair ")`));
+await shot("settings-pair");
+await ev(`document.querySelector('[data-pair="0"]')?.click(); true`);
 await go("page=home&hold=1");
 await ev(`dismissed.add(alertKey); updateAlerts(); startSaver(); true`); await sleep(800);
 check("Screensaver (an alert keeps it away until dismissed)", await ev(`saverOn`));

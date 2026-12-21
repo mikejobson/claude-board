@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -S warning install.sh mac/install.sh pi/install.sh pi/bin/*.sh
+        run: shellcheck -S warning get.sh install.sh mac/install.sh pi/install.sh pi/bin/*.sh
       - name: No private details
         run: python3 tests/check_private.py
       - name: VERSION is a version
