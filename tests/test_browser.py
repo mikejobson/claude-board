@@ -18,7 +18,8 @@ class BrowserTest(unittest.TestCase):
         board.push(mid, token, {"usage": usage(), "version": "0.1.0", "sessions": [
             {"id": "a", "project": "weather-api", "state": "needs_you", "kind": "permission", "detail": "Run the tests", "since": now - 60},
             {"id": "b", "project": "website", "state": "working", "activity": "Editing index.html", "since": now - 300}]})
-        env = {**os.environ, "BOARD_VERSION": board.mod.APP_VERSION}
+        board.local_post("/api/settings", {"remote": True})
+        env = {**os.environ, "BOARD_VERSION": board.mod.APP_VERSION, "BOARD_PIN": board.mod.pin()}
         r = subprocess.run(["node", str(REPO / "tests" / "browser" / "smoke.mjs"), f"http://127.0.0.1:{board.port}/",
                             os.environ.get("SMOKE_SHOTS", "")], capture_output=True, text=True, env=env, timeout=240)
         print(r.stdout)

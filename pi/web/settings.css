@@ -102,4 +102,16 @@
 .set-upd ul { margin: 0; padding-left: 20px; color: #d8d4cb; font-size: 14px; line-height: 1.45; }
 .set-upd.busy b { color: var(--clay, #d97757); }
 
-.set-pair code.set-cmd { font-size: 15px; line-height: 1.5; padding: 12px 14px; word-break: normal; overflow-wrap: anywhere; }
+.set-copy { display: flex; gap: 10px; align-items: flex-start; }
+.set-copy .set-cmd { flex: 1; min-width: 0; margin: 0; }
+.set-copy .set-btn { height: 48px; flex: none; }
+@media (max-width: 600px) {
+  .set-copy { flex-direction: column; align-items: stretch; }
+  .set-code b { font-size: 38px; }
+  .set-code small { flex: none; }
+}
+.set-pairing .set-note code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--bg); padding: 1px 6px; border-radius: 6px; }
+.set-pairing code.set-cmd { display: block; font-family: ui-monospace, Menlo, monospace; font-size: 15px; line-height: 1.5; padding: 12px 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; word-break: normal; overflow-wrap: anywhere; user-select: all; }
+.set-addrs button { height: 40px; font-size: 14px; padding: 0 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.set-cmd.copied { border-color: var(--ok); }

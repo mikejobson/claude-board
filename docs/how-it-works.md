@@ -214,8 +214,10 @@ only:
   itself never crosses the network after pairing.
 - **The settings page**, only when **Change settings from your phone or
   computer** is on, and only with the PIN shown on the Pi's screen; after 5
-  wrong PINs a device is locked out for 10 minutes. Another device can't make
-  a new PIN, pair or remove a computer, or turn off the screen.
+  wrong PINs a device is locked out for 10 minutes. With the PIN, another device
+  can change the settings, pair and remove computers (the board's ticker shows
+  whenever pairing is open) and look for updates. It can't make a new PIN,
+  install an update or turn off the screen: those stay on the Pi.
 
 Everything else, including your usage and sessions, answers 404. The board
 serves only its own page files; `config.json`, `machines.json` (the keys,

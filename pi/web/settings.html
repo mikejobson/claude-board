@@ -12,6 +12,17 @@
   body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     padding: 20px 16px 40px; display: flex; justify-content: center; }
   main { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 16px; }
+  #ui { display: contents; }
+  /* A desktop window: the board's layout, a menu beside two columns. A phone: everything in one column. */
+  @media (min-width: 900px) {
+    body { padding: 32px 32px 48px; }
+    main { max-width: 1240px; }
+    #ui.set-paged { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    #ui.set-paged .set-nav { position: sticky; top: 24px; }
+    #ui.set-paged .set-alerts { grid-column: span 2; }
+    .set-card { padding: 24px 26px; }
+    .gate { max-width: 440px; align-self: center; width: 100%; }
+  }
   h1 { font-size: 24px; display: flex; align-items: center; gap: 12px; margin: 4px 2px 4px; }
   h1 svg { width: 36px; height: 31px; }
   .gate p { font-size: 15px; color: var(--muted); line-height: 1.5; }
@@ -32,7 +43,7 @@
       <button class="set-btn primary">Open</button></div>
     <div class="set-msg" id="gate-msg"></div>
   </form>
-  <div id="ui" style="display: contents"></div>
+  <div id="ui"></div>
 </main>
 <script src="settings.js"></script>
 <script>
@@ -43,7 +54,10 @@
     if (!r.ok) { sessionStorage.removeItem("pin"); return askPin((await r.json().catch(() => ({}))).error || "That didn't work."); }
     sessionStorage.setItem("pin", pin);
     gate.hidden = true;
-    const ctl = BoardSettings(ui, { pin: () => sessionStorage.getItem("pin"), onAuthFail: () => askPin("The PIN has changed. Enter the new one.") });
+    const wide = matchMedia("(min-width: 900px)");
+    const ctl = BoardSettings(ui, { pin: () => sessionStorage.getItem("pin"), nav: () => wide.matches,
+      onAuthFail: () => askPin("The PIN has changed. Enter the new one.") });
+    wide.addEventListener("change", () => ctl.render());
     setInterval(ctl.checkHealth, 15_000);
   }
   gate.addEventListener("submit", e => { e.preventDefault(); open(document.getElementById("pin").value.trim()); });

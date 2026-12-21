@@ -14,18 +14,20 @@
 #
 #   --name "Studio"                        How this computer is named on the board
 #                                          (default: its computer name).
+#   --code 123456                          The pairing code, instead of typing it when asked.
 #
 # On this computer it installs into ~/.claude-board, runs the collector every
 # 2 minutes, and adds a status line (plan limits) and hooks (session alerts) to
 # Claude Code. Safe to run again.
 set -euo pipefail
 
-usage() { sed -n '2,21p' "$0"; exit 1; }
-HOST="" PAIR="" NAME="" UNINSTALL=0 UPDATE=0
+usage() { sed -n '2,22p' "$0"; exit 1; }
+HOST="" PAIR="" NAME="" CODE="" UNINSTALL=0 UPDATE=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --pair) PAIR="${2:-}"; [ -n "$PAIR" ] || usage; shift 2 ;;
         --name) NAME="${2:-}"; shift 2 ;;
+        --code) CODE="${2:-}"; [[ "$CODE" =~ ^[0-9]{6}$ ]] || { echo "--code takes the 6-digit code the board shows" >&2; exit 1; }; shift 2 ;;
         --uninstall) UNINSTALL=1; shift ;;
         --update) UPDATE=1; shift ;;
         -h|--help) usage ;;
@@ -199,7 +201,7 @@ if [ -n "$HOST" ]; then
     echo "Paired $NAME with the board."
 else
     echo
-    "$PY" "$BOARD/board.py" pair "$PAIR" --name "$NAME"
+    "$PY" "$BOARD/board.py" pair "$PAIR" --name "$NAME" ${CODE:+--code "$CODE"}
 fi
 
 echo

@@ -3,6 +3,13 @@
 Each `## X.Y.Z` section becomes that release's notes on GitHub, and the board shows its
 first few lines when it offers the update. Keep them short and about what changes for you.
 
+## 0.7.2
+
+- The settings page on a computer has the board's layout: a menu beside two columns.
+- Pair a computer from there: the command comes with the code in it and a Copy button, and the page says when it has paired.
+- Remove computers and check for updates from there too, with the PIN. Installing updates stays on the board's screen.
+- The board's ticker shows whenever a computer can pair.
+
 ## 0.7.1
 
 - Install on another computer with one command, straight from GitHub: the board's pairing screen shows it.

@@ -173,8 +173,8 @@ cp "{rel}/${{url##*/}}" "$out"
         board = Board()
         self.addCleanup(board.close)
         _, start = board.local_post("/api/pair/start")
-        r = h.run(["bash", str(REPO / "get.sh"), "--pair", f"127.0.0.1:{board.port}", "--name", "Fetched"],
-                  stdin=start["pairing"]["code"] + "\n")
+        r = h.run(["bash", str(REPO / "get.sh"), "--pair", f"127.0.0.1:{board.port}", "--name", "Fetched",
+                   "--code", start["pairing"]["code"]])  # the code in the command, as the settings page gives it
         self.assertIn("Checksum OK", r.stdout)
         self.assertEqual((h.dir / ".claude-board" / "VERSION").read_text().strip(), "1.2.3")
         with open(tarball, "ab") as f:

@@ -14,7 +14,9 @@ const CHROME = process.env.CHROME || [
 if (!CHROME) { console.log("SKIP no Chrome found"); process.exit(0); }
 
 const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--no-proxy-server", "--hide-scrollbars", `--remote-debugging-port=${port}`,
+const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--no-proxy-server", "--hide-scrollbars",
+  "--host-resolver-rules=MAP board.test 127.0.0.1",   // to open the board as another device would
+  `--remote-debugging-port=${port}`,
   "--window-size=1280,800", "--user-data-dir=" + mkdtempSync(join(tmpdir(), "chrome-")), "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let tabs;
@@ -61,11 +63,26 @@ await ev(`document.querySelector('[data-pair="1"]')?.click(); true`);
 check("Pairing shows a code and the install command", await until(`/^\\d{3} \\d{3}$/.test(document.querySelector(".set-code b")?.textContent || "")
   && (document.querySelector(".set-cmd")?.textContent || "").includes("/main/get.sh | bash -s -- --pair ")`));
 await shot("settings-pair");
+check("The ticker says a computer can pair", await until(`document.querySelector("#ticker .tk.in .tag")?.textContent === "Pairing"`));
 await ev(`document.querySelector('[data-pair="0"]')?.click(); true`);
 await go("page=home&hold=1");
 await ev(`dismissed.add(alertKey); updateAlerts(); startSaver(); true`); await sleep(800);
 check("Screensaver (an alert keeps it away until dismissed)", await ev(`saverOn`));
 await shot("screensaver");
+// The settings from another computer, with the PIN, in a desktop-sized window.
+const remote = base.replace("127.0.0.1", "board.test") + "settings";
+await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await send("Page.navigate", { url: remote }); await sleep(1500);
+await ev(`document.getElementById("pin").value = ${JSON.stringify(process.env.BOARD_PIN)}; document.querySelector("#gate button").click(); true`);
+check("Remote settings open with the PIN, laid out for a desktop", await until(`!!document.querySelector("#ui.set-paged .set-nav")`));
+await ev(`document.querySelector('[data-nav="computers"]').click(); true`); await sleep(800);
+await ev(`document.querySelector('[data-pair="1"]').click(); true`);
+check("Pairing from another computer gives a command with the code in it",
+  await until(`/--pair \\S+ --code \\d{6}$/.test(document.querySelector("[data-copy]")?.dataset.copy || "")`));
+await shot("remote-pairing");
+const code = (await ev(`document.querySelector("[data-copy]").dataset.copy`)).split(" ").pop();
+await fetch(base + "api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, name: "Desk" }) });
+check("The page notices the computer has paired", await until(`/Paired Desk/.test(document.querySelector("#ui .set-msg")?.textContent || "")`, 10000));
 check("No script errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 chrome.kill();
 process.exit(failed ? 1 : 0);

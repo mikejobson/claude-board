@@ -40,6 +40,28 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn("pin", out)
         self.assertEqual(self.board.request("GET", "/api/board", headers={"X-PIN": pin}, host=remote)[0], 404)
 
+    def test_pin_holders_can_pair_but_not_install(self):
+        self.board.local_post("/api/settings", {"remote": True})
+        remote, pin = "board.example:8080", self.s.pin()
+        post = lambda path, body=None, p=pin: self.board.request("POST", path, body or {}, {"X-Board": "1", "X-PIN": p}, host=remote)
+        self.assertEqual(post("/api/pair/start", p="000000" if pin != "000000" else "111111")[0], 401)
+        status, out = post("/api/pair/start")
+        self.assertEqual(status, 200)
+        code = out["pairing"]["code"]
+        _, st = self.board.request("GET", "/api/settings", headers={"X-PIN": pin}, host=remote)
+        self.assertEqual(st["pairing"]["code"], code)
+        self.assertNotIn("pin", st)
+        _, h = self.board.request("GET", "/api/health", headers={"X-PIN": pin}, host=remote)
+        self.assertEqual(h["pairing"]["code"], code)
+        self.assertEqual(post("/api/update/check")[0], 200)
+        for path in ("/api/update/install", "/api/screen"):
+            self.assertEqual(post(path)[0], 404, path)
+        mid, _ = self.board.pair("Desk")
+        status, out = post("/api/machines/remove", {"id": mid})
+        self.assertEqual((status, out["removed"]), (200, True))
+        self.assertEqual(post("/api/pair/stop")[0], 200)
+        self.assertIsNone(self.s.pairing_state())
+
     def test_changes_need_the_board_header(self):
         status, _ = self.board.request("POST", "/api/settings", {"units": "imperial"})
         self.assertEqual(status, 403)

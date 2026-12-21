@@ -109,8 +109,10 @@ On the board, open **More → Settings**:
   computer**, and **Remove** (tap twice). Also **Change settings from your
   phone or computer**: when on, the board shows an address and a PIN. Open the
   address on any device on your network and enter the PIN. **New PIN** locks
-  out everyone who had the old one. Pairing and removing only work on the
-  board's own screen.
+  out everyone who had the old one. On a computer the page has the board's
+  layout, and you can pair from it: **Pair a computer** there gives a command
+  with the code already in it and a **Copy** button, so on the computer you're
+  adding it's one paste into Terminal. The page says when it has paired.
 - **Check:** whether each computer, plan limits, weather, news and the status
   page are arriving, and how to fix whichever isn't.
 

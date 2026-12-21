@@ -899,9 +899,12 @@ function applyBoard(b) {
     builtVersion = b.app.version;
   }
   data.app = b.app;
+  const pairingChanged = JSON.stringify(data.pairing || null) !== JSON.stringify(b.pairing || null);
+  data.pairing = b.pairing || null;
   data.sessions = b.sessions || []; data.machines = b.machines || [];
   if (b.usage) data.usage = b.usage;
   renderUsage(); renderLimits(); renderSessions(); updateAlerts(); updateMood(); buildTicker();
+  if (pairingChanged && data.pairing) { tickI = ticks.findIndex(x => x.tag === "Pairing") - 1; nextTick(); }
   settingsUI?.setBoard(b);
 }
 
@@ -1338,6 +1341,8 @@ function buildTicker() {
     const dl = data.weather.daily || {};
     t.push({ tag: "Weather", c: "--maint", go: "weather", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${deg(dl.temperature_2m_max)}, low ${deg(dl.temperature_2m_min)}` : ""}` });
   }
+  if (data.pairing) t.unshift({ tag: "Pairing", c: "--clay", go: "settings", open: "computers",
+    h: `A computer can pair now with code <b>${esc(data.pairing.code.slice(0, 3))} ${esc(data.pairing.code.slice(3))}</b> · More, Settings, Computers to cancel` });
   const app = data.app;
   if (app?.available) t.push({ tag: "Update", c: "--clay", go: "settings", open: "check",
     h: `<b>Claude Board ${esc(app.latest)}</b> is available · More, Settings, Check` });

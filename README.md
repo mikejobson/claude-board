@@ -127,7 +127,8 @@ Rather read it first, or work from a clone? `git clone` this repo and run
   6-digit code the board shows for 10 minutes after you tap Pair, and works
   once), uploads (need a paired computer's key; each upload is signed, so the
   key never crosses the network) and, only if you turn it on, the settings
-  page (needs the PIN on the screen). Everything else, including your usage,
+  page (needs the PIN on the screen; with it you can change settings and pair or
+  remove computers, but not install updates). Everything else, including your usage,
   answers only to the Pi itself.
 - What your computers send: usage totals, and for each session the project
   folder's name, its state and a short description of the current step, such

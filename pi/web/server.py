@@ -726,7 +726,7 @@ def health():
         "news_at": news["fetched_at"], "news_errors": news["errors"],
         "host": host_info(),
         "user": os.environ.get("USER") or "pi",
-        "version": APP_VERSION, "update": update_state(),
+        "version": APP_VERSION, "update": update_state(), "pairing": pairing_state(),
     }
 
 
@@ -782,7 +782,9 @@ def set_screen(on):
 # ---------------------------------------------------------------- HTTP
 
 REMOTE_PATHS = {"/settings", "/settings.html", "/settings.js", "/settings.css",
-                "/api/settings", "/api/geocode", "/api/health"}
+                "/api/settings", "/api/geocode", "/api/health",
+                # with the PIN: pair and remove computers, and look for updates (installing one stays on the Pi)
+                "/api/pair/start", "/api/pair/stop", "/api/machines/remove", "/api/update/check"}
 OPEN_PATHS = {"/api/pair", "/api/push"}   # each has its own check: the pairing code, a computer's key
 STATIC = (".html", ".js", ".css")
 failures = {}  # ip -> [times of wrong PINs or pairing codes], to slow down guessing
@@ -862,10 +864,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(news if path == "/api/news" else weather)
         if path == "/api/settings":
             out = {"settings": settings(), "host": host_info(), "pages": PAGES, "saver_choices": SAVER_CHOICES,
-                   "finished_choices": FINISHED_CHOICES, "machines": public_machines(), "local": self.local()}
+                   "finished_choices": FINISHED_CHOICES, "machines": public_machines(), "local": self.local(),
+                   "pairing": pairing_state()}
             if self.local():
                 out["pin"] = pin()
-                out["pairing"] = pairing_state()
             return self.send_json(out)
         if path == "/api/health":
             return self.send_json(health())
@@ -900,8 +902,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 400)
         if path == "/api/settings":
             return self.save_settings(body)
-        if not self.local():
-            return self.send_error(404)
         if path == "/api/pair/start":
             return self.send_json({"pairing": start_pairing(), "host": host_info()})
         if path == "/api/pair/stop":
@@ -915,6 +915,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/update/check":
             update_now.set()
             return self.send_json({"update": update_state()})
+        if not self.local():
+            return self.send_error(404)
         if path == "/api/update/install":
             threading.Thread(target=install_update, daemon=True).start()
             return self.send_json({"update": update_state()})

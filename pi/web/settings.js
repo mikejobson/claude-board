@@ -1,7 +1,7 @@
 // Settings for Claude Board, shared by the board's Settings page (on the Pi's
 // touchscreen) and settings.html (from a phone or computer, with the PIN).
 //
-//   BoardSettings(root, { pin: () => "123456" | null, osk: true|false, nav: true|false,
+//   BoardSettings(root, { pin: () => "123456" | null, osk: true|false, nav: true|false | () => bool,
 //                         onChange: settings => {}, onActivity: () => {}, extraChecks: () => [rows] })
 (function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -25,6 +25,42 @@
 
   window.BoardSettings = function (root, opts = {}) {
     let state = null, results = [], searching = false, message = "", health = null, section = "loc", removing = null, app = null;
+    let pairAddr = null, pairPoll = null, pairedBefore = 0;
+    const paged = () => typeof opts.nav === "function" ? !!opts.nav() : !!opts.nav;
+    const repo = () => app?.repo || "mikejobson/claude-board";
+    const getCmd = args => `curl -fsSL https://raw.githubusercontent.com/${repo()}/main/get.sh | bash -s -- ${args}`;
+    const press = () => state?.local ? "Tap" : "Click";
+
+    async function copy(text, button, done) {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; }
+      catch {   // plain http isn't a secure context, so there's no clipboard API: copy a selection instead
+        const t = Object.assign(document.createElement("textarea"), { value: text });
+        t.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(t); t.select();
+        try { ok = document.execCommand("copy"); } catch { }
+        t.remove();
+      }
+      const code = button?.parentElement?.querySelector(".set-cmd");
+      if (ok) {
+        note(done || "Copied");
+        if (code) { code.classList.add("copied"); setTimeout(() => code.classList.remove("copied"), 1500); }
+      } else if (code) {   // leave it selected, ready for the keyboard shortcut
+        getSelection().selectAllChildren(code);
+        note("Selected. Press ⌘C (or Ctrl+C) to copy it.");
+      } else note("Couldn't copy. Select the command and copy it yourself.");
+    }
+    function watchPairing() {   // from another device there's no live board feed, so look for the new computer
+      clearInterval(pairPoll);
+      pairedBefore = (state.machines || []).length;
+      pairPoll = setInterval(async () => {
+        await checkHealth();
+        if (!state.pairing) {
+          clearInterval(pairPoll); pairPoll = null;
+          const ms = state.machines || [];
+          if (ms.length > pairedBefore) note(`Paired ${ms[ms.length - 1].name}.`);
+        }
+      }, 3000);
+    }
 
     async function api(path, body) {
       const headers = { "X-Board": "1" };
@@ -62,6 +98,7 @@
     async function checkHealth() {
       try { health = await api("api/health"); } catch (e) { health = { error: e.message }; }
       if (state && health.machines) state.machines = health.machines;
+      if (state && "pairing" in health) state.pairing = health.pairing;
       if (health.update) app = health.update;
       renderChecks();
       renderUpdate();
@@ -89,10 +126,10 @@
       const s = state.settings, q = root.querySelector(".set-q")?.value || "";
       const host = state.host || {};
       const url = `http://${host.mdns}:${host.port}/settings`;
-      root.classList.toggle("set-paged", !!opts.nav);
+      root.classList.toggle("set-paged", paged());
       root.dataset.sec = section;
       root.innerHTML = `
-      ${opts.nav ? `<nav class="set-nav">${SECTIONS.map(([k, t]) => `<button class="${k === section ? "on" : ""}" data-nav="${k}">${t}</button>`).join("")}
+      ${paged() ? `<nav class="set-nav">${SECTIONS.map(([k, t]) => `<button class="${k === section ? "on" : ""}" data-nav="${k}">${t}</button>`).join("")}
         <div class="set-msg">${esc(message)}</div></nav>` : `<div class="set-msg set-msg-top">${esc(message)}</div>`}
       <section class="set-card set-loc" data-for="loc">
         <span class="set-label">Weather location</span>
@@ -144,7 +181,7 @@
         <span class="set-label">Change settings from your phone or computer</span>
         <div class="set-remote">${toggle(s.remote, "remote")}
           <div>${s.remote
-            ? `Open <b>${esc(url)}</b>${host.ip ? ` or <b>http://${esc(host.ip)}:${host.port}/settings</b>` : ""}`
+            ? `Open <b>${esc(url)}</b>${host.ip ? ` or <b>http://${esc(host.ip)}:${host.port}/settings</b>` : ""}${state.local ? "" : ". You're using it now: turning it off closes this page."}`
             : "Off. Turn on to open these settings from another device on your network."}</div>
         </div>
         ${s.remote && state.pin ? `<div class="set-pin"><span>PIN</span><b>${esc(state.pin)}</b><button class="set-btn" data-newpin>New PIN</button></div>` : ""}
@@ -171,24 +208,40 @@
         const seen = m.seen_at ? now - m.seen_at : null;
         const st = seen == null ? "bad" : seen < 600 ? "ok" : "warn";
         return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${seen == null ? "Nothing received yet" : "Last upload " + ago(seen)}${m.hooks_at ? "" : " · no session alerts yet"}</span></div>
-          ${state.local ? `<button class="set-btn small ${removing === m.id ? "danger" : ""}" data-remove="${esc(m.id)}">${removing === m.id ? "Tap to remove" : "Remove"}</button>` : ""}</div>`;
+          <button class="set-btn small ${removing === m.id ? "danger" : ""}" data-remove="${esc(m.id)}">${removing === m.id ? press() + " to remove" : "Remove"}</button></div>`;
       }).join("") || `<div class="set-quiet">No computers paired yet.</div>`;
-      const repo = app?.repo || "mikejobson/claude-board", addrs = addresses();
-      const get = a => `curl -fsSL https://raw.githubusercontent.com/${esc(repo)}/main/get.sh | bash -s -- --pair ${esc(a)}`;
-      const tail = (state.host || {}).tailscale_name || (state.host || {}).tailscale_ip;
+      const addrs = addresses(), host = state.host || {}, tail = host.tailscale_name || host.tailscale_ip;
+      if (!addrs.includes(pairAddr)) pairAddr = addrs[0] || "your-pi.local";
+      const tailNote = tail ? "The Tailscale name works from anywhere on your tailnet; the others only at home."
+        : "With Tailscale on this Pi, its Tailscale name would work from anywhere too.";
       let pair;
-      if (p && p.until > now) pair = `<span class="set-label">Pair a computer</span><div class="set-pair">
-          <div class="set-code"><b>${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</b><small>code for the next<br>${Math.max(1, Math.round((p.until - now) / 60))} min</small></div>
-          <div class="set-note">On the computer, open Terminal, run this, then type the code. It's in the README at github.com/${esc(repo)} to copy.</div>
-          <code class="set-cmd">${get(addrs[0] || "your-pi.local")}</code>
-          ${addrs.length > 1 ? `<div class="set-note">Other addresses for this board: ${addrs.slice(1, 3).map(a => `<code>${esc(a)}</code>`).join(", ")}.
-            ${tail ? "The Tailscale name works from anywhere on your tailnet; the others only at home." : "With Tailscale on this Pi, its Tailscale name would work from anywhere too."}</div>` : ""}
-          <button class="set-btn" data-pair="0">Cancel</button></div>`;
-      else pair = `<span class="set-label">Pair a computer</span>
+      if (p && p.until > now) {
+        const mins = Math.max(1, Math.round((p.until - now) / 60));
+        const code = `<div class="set-code"><b>${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</b><small>code for the next<br>${mins} min</small></div>`;
+        pair = state.local
+          ? `<span class="set-label">Pair a computer</span><div class="set-pair">${code}
+            <div class="set-note">On the computer, open Terminal, run this, then type the code. It's in the README at github.com/${esc(repo())} to copy,
+              or open these settings on the computer (Change settings from your phone or computer) to copy it from there.</div>
+            <code class="set-cmd">${esc(getCmd("--pair " + pairAddr))}</code>
+            ${addrs.length > 1 ? `<div class="set-note">Other addresses for this board: ${addrs.filter(a => a !== pairAddr).slice(0, 2).map(a => `<code>${esc(a)}</code>`).join(", ")}. ${tailNote}</div>` : ""}
+            <button class="set-btn" data-pair="0">Cancel</button></div>`
+          : `<span class="set-label">Pair a computer</span><div class="set-pair">${code}
+            <div class="set-note">In Terminal on the computer you're adding, run this. The code is in it, so there's nothing to type.</div>
+            <div class="set-copy"><code class="set-cmd">${esc(getCmd(`--pair ${pairAddr} --code ${p.code}`))}</code>
+              <button class="set-btn primary" data-copy="${esc(getCmd(`--pair ${pairAddr} --code ${p.code}`))}">Copy</button></div>
+            ${addrs.length > 1 ? `<span class="set-label">The board's address in the command</span>
+              <div class="set-chips set-addrs">${addrs.slice(0, 4).map(a => `<button class="${a === pairAddr ? "on" : ""}" data-addr="${esc(a)}">${esc(a)}</button>`).join("")}</div>
+              <div class="set-note">${tailNote}</div>` : ""}
+            <div class="set-note">This page notices when the computer has paired. To use the code on the computer instead, leave out <code>--code ${esc(p.code)}</code> and type it when asked.</div>
+            <button class="set-btn" data-pair="0">Cancel</button></div>`;
+      } else pair = `<span class="set-label">Pair a computer</span>
           <div class="set-note">Each computer you pair sends its Claude Code usage and sessions here. The board adds them all up, and shows each one's sessions.</div>
-          ${state.local ? `<button class="set-btn primary" data-pair="1">Pair a computer</button>
-            <div class="set-note">You'll get a code to type on the computer. It works once, for 10 minutes.</div>`
-            : `<div class="set-note">Pairing starts on the board's own screen: More, Settings, Computers.</div>`}`;
+          <button class="set-btn primary" data-pair="1">Pair a computer</button>
+          <div class="set-note">You'll get a ${state.local ? "code to type on the computer" : "command to copy to the computer"}. It works once, for 10 minutes.</div>
+          ${state.local ? "" : `<span class="set-label">A computer that's already paired</span>
+          <div class="set-note">It updates itself after the board does. To update it by hand, run this on it:</div>
+          <div class="set-copy"><code class="set-cmd">${esc(getCmd("--update"))}</code><button class="set-btn" data-copy="${esc(getCmd("--update"))}">Copy</button></div>
+          <div class="set-note">To take Claude Board off it, run the same with <code>--uninstall</code>, then remove it above.</div>`}`;
       box.innerHTML = `<span class="set-label">Computers sending to this board</span><div class="set-rows">${list}</div>`;
       if (pbox) pbox.innerHTML = pair;
     }
@@ -206,7 +259,7 @@
             <div class="set-note">Takes about a minute. If the new version doesn't start, the board goes back to this one by itself.</div>`
             : `<div class="set-note">Updates start on the board's own screen: More, Settings, Check.</div>`}</div>`;
       else status = `<div class="set-upd"><span>${u.error ? esc(u.error) : u.checked_at ? `Up to date. Checked ${ago(now - u.checked_at)}.` : "Not checked yet."}</span>
-          ${local ? `<button class="set-btn small" data-update="check">Check now</button>` : ""}</div>`;
+          <button class="set-btn small" data-update="check">Check now</button></div>`;
       const last = u.last && !u.available && u.state !== "installing"
         ? `<div class="set-row ${u.last.ok ? "ok" : "warn"}"><i></i><div><b>${esc(u.last.message)}</b><span>${ago(now - u.last.at)}</span></div></div>` : "";
       const failed = u.state === "failed" && u.message ? `<div class="set-row bad"><i></i><div><b>${esc(u.message)}</b></div></div>` : "";
@@ -216,7 +269,7 @@
         const text = !m.version ? "Version not reported yet (it reports after its next upload)."
           : same ? `${esc(m.version)}` : m.update_error ? `${esc(m.version)}. ${esc(m.update_error)}`
           : `${esc(m.version)}. It updates itself to ${esc(u.version)} after its next upload.`;
-        return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${text}</span>${older && m.update_error ? `<small>Or on it, in the claude-board folder: <code>git pull && ./install.sh --update</code></small>` : ""}</div></div>`;
+        return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${text}</span>${older && m.update_error ? `<small>Or run this on it: <code>${esc(getCmd("--update"))}</code></small>` : ""}</div></div>`;
       }).join("");
       box.innerHTML = `<span class="set-label">Claude Board version</span>
         <div class="set-ver"><b>${esc(u.version)}</b><span>on this board</span></div>
@@ -235,13 +288,13 @@
       const ms = h.machines || [];
       if (!ms.length) rows.push(h.usage_at
         ? ["warn", "Computers", "Usage arrives the old way (ssh).", `Re-run the installer to pair: <code>./install.sh ${esc(h.user)}@${esc(addr)}</code>`]
-        : ["bad", "Computers", "None paired yet.", `On your computer, in the claude-board folder, run <code>./install.sh ${esc(h.user)}@${esc(addr)}</code>, or tap Pair a computer under Computers.`]);
+        : ["bad", "Computers", "None paired yet.", `${press()} Pair a computer under Computers.`]);
       for (const m of ms) {
         const a = age(m.usage_at);
         rows.push(a == null ? ["bad", esc(m.name), "Paired, but nothing received yet.", "Is it on, and on this network or your tailnet? Check <code>~/.claude-board/collect.log</code> on it."]
           : a < 600 ? ["ok", esc(m.name), `Last upload ${ago(a)}${m.hooks_at ? "; session alerts working" : ""}.`, m.hooks_at ? "" : "Session alerts start once Claude Code runs there with the hooks: restart sessions that were open during the install."]
           : ["warn", esc(m.name), `Last upload ${ago(a)}.`, a < 86400 ? "Uploads pause while it sleeps and resume when it wakes."
-            : "Is it on? If it is, check <code>~/.claude-board/collect.log</code> on it, or run <code>./install.sh --pair " + esc(addr) + "</code> there again."]);
+            : "Is it on? If it is, check <code>~/.claude-board/collect.log</code> on it, or pair it again under Computers."]);
       }
       const pa = age(h.plan_at);
       rows.push(pa == null ? ["bad", "Plan limits", "Not reported yet.", "They come from Claude Code's status line: use Claude Code once. If they still don't appear, run the installer again (it sets up the status line)."]
@@ -320,7 +373,13 @@
         action(install ? "api/update/install" : "api/update/check", {}, install ? "Downloading the update…" : "Checking GitHub…");
         return setTimeout(checkHealth, install ? 1500 : 4000);
       }
-      if ((el = t.closest("[data-pair]"))) return el.dataset.pair === "1" ? action("api/pair/start") : action("api/pair/stop");
+      if ((el = t.closest("[data-pair]"))) {
+        if (el.dataset.pair === "1") return action("api/pair/start").then(() => { if (!state.local && state.pairing) watchPairing(); });
+        clearInterval(pairPoll); pairPoll = null;
+        return action("api/pair/stop");
+      }
+      if ((el = t.closest("[data-addr]"))) { pairAddr = el.dataset.addr; return renderComputers(); }
+      if ((el = t.closest("[data-copy]"))) return copy(el.dataset.copy, el, "Copied. Paste it into Terminal on the computer.");
       if ((el = t.closest("[data-remove]"))) {
         const id = el.dataset.remove;
         if (removing !== id) { removing = id; renderComputers(); setTimeout(() => { if (removing === id) { removing = null; renderComputers(); } }, 4000); return; }
@@ -332,7 +391,7 @@
     render();
     load().catch(e => { root.innerHTML = `<div class="set-card"><div class="set-quiet">${esc(e.message)}</div></div>`; if (e.status === 401) opts.onAuthFail?.(); });
     return {
-      reload: load, checkHealth, closeOsk, renderChecks,
+      reload: load, checkHealth, closeOsk, renderChecks, render: () => render(),
       open(sec) { if (SECTIONS.some(([k]) => k === sec)) { section = sec; closeOsk(); render(); if (sec === "check" || sec === "computers") checkHealth(); } },
       setBoard(b) {   // the board passes its live state, so pairing and computers update at once
         if (!state) return;
