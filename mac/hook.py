@@ -121,6 +121,9 @@ def update(s, ev, now):
                  turn_secs=round(now - start) if start else None,
                  activity="Stopped with an error" if name == "StopFailure" else "Finished", detail="")
         s.pop("turn_start", None)
+    elif name == "Interrupt":   # stopped, or a permission turned down: nothing is waiting any more
+        s.update(state="idle", kind="", since=now, activity="", detail="")
+        s.pop("turn_start", None)
     if not s.get("project"):   # named after the folder the session started in, and keeps that name
         s["project"] = project_of(start_dir(ev))
     s["updated"] = now

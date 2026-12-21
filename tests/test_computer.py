@@ -25,7 +25,13 @@ class Home:
         for tool in ("launchctl", "systemctl"):  # stand-ins: leave this machine's real services alone
             (self.bin / tool).write_text("#!/bin/sh\nexit 0\n")
             (self.bin / tool).chmod(0o755)
+        self.claude("2.1.354")
         self.env = {**os.environ, "HOME": str(self.dir), "PATH": f"{self.bin}:{os.environ['PATH']}"}
+
+    def claude(self, version):
+        """A stand-in for Claude Code that only knows its version."""
+        (self.bin / "claude").write_text(f'#!/bin/sh\necho "{version} (Claude Code)"\n')
+        (self.bin / "claude").chmod(0o755)
 
     def run(self, args, stdin="", check=True):
         r = subprocess.run(args, input=stdin, capture_output=True, text=True, env=self.env, timeout=120)
@@ -72,6 +78,29 @@ class ComputerTest(unittest.TestCase):
         h.hook("SessionEnd")
         self.assertIsNone(h.session())
 
+    def test_interrupting_a_permission_prompt_clears_it(self):
+        h = self.home
+        h.hook("UserPromptSubmit")
+        h.hook("PermissionRequest", tool_name="Bash", tool_input={})
+        self.assertEqual(h.session()["state"], "needs_you")
+        r = h.hook("Interrupt", source="user", reason="permission_denied")
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(h.session()["state"], "idle")
+        self.assertNotIn("turn_start", h.session())
+
+    def test_prices(self):
+        sys.path.insert(0, str(MAC))
+        self.addCleanup(sys.path.remove, str(MAC))
+        import collect
+        row = lambda model, inp, out, cr=0, fast=0: ["id", "", model, "s", inp, out, 0, 0, cr, fast]
+        M = 1_000_000
+        self.assertAlmostEqual(collect.cost_of(row("claude-opus-5-6", M, M, M)), 24.2)
+        self.assertAlmostEqual(collect.cost_of(row("claude-opus-5-6", M, M, 0, 1)), 48)
+        self.assertAlmostEqual(collect.cost_of(row("claude-sonnet-5-6", M, M, M)), 12.1)
+        self.assertAlmostEqual(collect.cost_of(row("claude-haiku-5-5", 100_000, 0)), 0.01)
+        self.assertAlmostEqual(collect.cost_of(row("claude-haiku-5-5", 100_000, M, 100_000)), 0.05 + 2.5 + 0.005)
+        self.assertEqual(collect.NAMES["claude-opus-5-6"], "Opus 5.6")
+
     def test_collector_totals_logs(self):
         h = self.home
         logs = h.dir / ".claude" / "projects" / "-work-website"
@@ -102,7 +131,8 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(oct((cb / "config.json").stat().st_mode & 0o777), "0o600")
         settings = json.loads((h.dir / ".claude" / "settings.json").read_text())
         self.assertIn("statusline.py", settings["statusLine"]["command"])
-        self.assertEqual(len(settings["hooks"]), 8)
+        self.assertEqual(len(settings["hooks"]), 9)
+        self.assertIn("Interrupt", settings["hooks"])
         _, b = board.request("GET", "/api/board?v=0")
         self.assertEqual([(m["name"], m["version"]) for m in b["machines"]], [("CI", version)])
 
@@ -130,7 +160,12 @@ print(update.follow({newer!r}))
         self.assertEqual((cb / "VERSION").read_text().strip(), newer)
         self.assertTrue((cb / "config.json").exists())  # still paired
         settings = json.loads((h.dir / ".claude" / "settings.json").read_text())
-        self.assertEqual(len(settings["hooks"]), 8)  # not doubled
+        self.assertEqual(len(settings["hooks"]), 9)  # not doubled
+        self.assertEqual({len(v) for v in settings["hooks"].values()}, {1})
+        h.claude("2.1.300")  # an older Claude Code isn't given an event it doesn't know
+        h.run(["bash", str(MAC / "install.sh"), "--update"])
+        self.assertNotIn("Interrupt", json.loads((h.dir / ".claude" / "settings.json").read_text())["hooks"])
+        (cb / "VERSION").write_text(newer + "\n")
 
         # The board running an older version never moves a computer back.
         r = h.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(cb)!r}); import update; print(update.follow('0.0.1'))"])

@@ -73,6 +73,7 @@ FINISHED_CHOICES = (0, 1, 2, 5, 10)
 NIGHT_MODES = ("off", "dim", "sleep")
 WX_ALERT_CHOICES = ("all", "official", "off")
 STATES = ("working", "needs_you", "done", "idle")
+QUIET = 10 * 60                   # computers upload every 2 minutes; silent this long, one is asleep or off
 weather = {"location": None, "current": None, "daily": None, "days": [], "hours": [], "alerts": [],
            "fetched_at": None, "error": None, "alerts_error": None}
 weather_now = threading.Event()   # set to refetch at once, after a location change
@@ -675,7 +676,8 @@ def merge_usage(snaps):
         if ds and ds[-1].get("date") == dates[-1]:  # its "today" is today here too
             add(t, u.get("today") or {})
             hourly = [a + (b or 0) for a, b in zip(hourly, (u.get("hourly_today") or [0] * 24))]
-            out["active_sessions"] += u.get("active_sessions") or 0
+            if time.time() - (u.get("generated_at") or 0) < QUIET:
+                out["active_sessions"] += u.get("active_sessions") or 0
         add(w, u.get("week") or {})
         for d in ds:
             if d.get("date") in days:
@@ -700,7 +702,10 @@ def board_state():
         snap = read_json(MDATA / f"{mid}.json", {}) or {}
         if snap.get("usage"):
             snaps.append(snap["usage"])
+        quiet = time.time() - (snap.get("seen_at") or 0) > QUIET
         for s in snap.get("sessions") or []:
+            if quiet and s.get("state") in ("working", "needs_you"):
+                s = {**s, "state": "idle", "kind": "", "activity": ""}   # until it wakes and says otherwise
             sessions.append({**s, "machine": m.get("name"), "machine_id": mid})
     if not ms:  # uploads from an install made before pairing existed
         legacy = read_json(ROOT / "data" / "usage.json")

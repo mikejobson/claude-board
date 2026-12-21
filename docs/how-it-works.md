@@ -110,6 +110,7 @@ Code never waits for them, and print nothing.
 | `PermissionRequest`, `Notification` (permission or question) | needs you: permission, with the step it's for |
 | `PostToolUse` | working again, once you've answered |
 | `Stop`, `StopFailure` | finished (or stopped with an error), with how long the reply took |
+| `Interrupt` (Claude Code 2.1.335 or later) | idle: you pressed Esc, or turned down a permission |
 | `SessionEnd` | removed |
 
 `hook.py` keeps one small file per session in `~/.claude-board/sessions/` and
@@ -117,7 +118,9 @@ sends the list when a state changes (new steps at most every 4 seconds). The
 collector sends it too, every 2 minutes, and adds sessions with recent replies
 that the hooks haven't seen, such as ones started before you installed. A
 session that has been "working" for 15 minutes without a sign of life is shown
-as idle, and finished sessions count as idle after 30 minutes.
+as idle, and finished sessions count as idle after 30 minutes. If a computer
+hasn't sent anything for 10 minutes (it's asleep or off), its sessions show as
+idle until it's back.
 
 On the board:
 

@@ -49,7 +49,7 @@ UNIT_DIR="$HOME/.config/systemd/user"
 # Claude Code's settings: add (or, with "remove", take out) our status line and hooks.
 claude_settings() {
     "$PY" - "$SETTINGS" "$PY $BOARD/statusline.py" "$PY $BOARD/hook.py" "$1" <<'EOF'
-import json, os, shutil, sys
+import json, os, re, shutil, subprocess, sys
 path, status_cmd, hook_cmd, action = sys.argv[1:5]
 try:
     settings = json.load(open(path))
@@ -63,6 +63,17 @@ for event in list(hooks):  # take out our old entries, keep everyone else's
     if kept: hooks[event] = kept
     else: del hooks[event]
 current = settings.get("statusLine")
+def has_interrupt():
+    """Claude Code tells hooks about interrupts from 2.1.335; an older one may not know the event's name."""
+    for exe in ("claude", os.path.expanduser("~/.local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"):
+        try:
+            out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        m = re.match(r"(\d+)\.(\d+)\.(\d+)", out)
+        if m:
+            return tuple(map(int, m.groups())) >= (2, 1, 335)
+    return False
 if action == "remove":
     if current and ".claude-board/statusline.py" in json.dumps(current):
         del settings["statusLine"]
@@ -70,6 +81,8 @@ else:
     entry = lambda: [{"type": "command", "command": hook_cmd, "async": True, "timeout": 10}]
     for event in ("SessionStart", "SessionEnd", "UserPromptSubmit", "Stop", "Notification", "PermissionRequest"):
         hooks.setdefault(event, []).append({"hooks": entry()})
+    if has_interrupt():   # Claude Code runs this one in the foreground whatever "async" says
+        hooks.setdefault("Interrupt", []).append({"hooks": entry()})
     for event in ("PreToolUse", "PostToolUse"):
         hooks.setdefault(event, []).append({"matcher": "*", "hooks": entry()})
     if current and "statusline.py" not in json.dumps(current):

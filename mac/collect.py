@@ -34,18 +34,20 @@ PRICES = {
     "claude-fable-5-2": (8, 40, 0.20), "claude-mythos-5-2": (8, 40, 0.20),
     "claude-fable-5-1": (10, 50, 1.0), "claude-mythos-5-1": (10, 50, 1.0),
     "claude-fable-5": (10, 50, 1.0),
-    "claude-opus-5-5": (4, 20, 0.20), "claude-opus-5": (5, 25, 0.50),
+    "claude-opus-5-6": (4, 20, 0.20), "claude-opus-5-5": (4, 20, 0.20), "claude-opus-5": (5, 25, 0.50),
     "claude-opus-4-8": (5, 25, 0.50), "claude-opus-4-7": (5, 25, 0.50),
     "claude-opus-4-6": (5, 25, 0.50),
-    "claude-sonnet-5-5": (2, 10, 0.10), "claude-sonnet-5": (2, 10, 0.20),
+    "claude-sonnet-5-6": (2, 10, 0.10), "claude-sonnet-5-5": (2, 10, 0.10), "claude-sonnet-5": (2, 10, 0.20),
     "claude-sonnet-4-6": (3, 15, 0.30),
     "claude-haiku-5-5": (0.10, 0.50, 0.01), "claude-haiku-4-5": (1, 5, 0.10),
 }
+# Haiku 5.5 costs 5x as much, on every kind of token, when the prompt is over 100k tokens.
+LONG_PROMPT = {"claude-haiku-5-5": (100_000, 5)}
 NAMES = {
     "claude-fable-5-2": "Fable 5.2", "claude-mythos-5-2": "Mythos 5.2",
     "claude-fable-5-1": "Fable 5.1", "claude-fable-5": "Fable 5",
-    "claude-opus-5-5": "Opus 5.5", "claude-opus-5": "Opus 5", "claude-opus-4-8": "Opus 4.8",
-    "claude-sonnet-5-5": "Sonnet 5.5", "claude-sonnet-5": "Sonnet 5",
+    "claude-opus-5-6": "Opus 5.6", "claude-opus-5-5": "Opus 5.5", "claude-opus-5": "Opus 5", "claude-opus-4-8": "Opus 4.8",
+    "claude-sonnet-5-6": "Sonnet 5.6", "claude-sonnet-5-5": "Sonnet 5.5", "claude-sonnet-5": "Sonnet 5",
     "claude-haiku-5-5": "Haiku 5.5", "claude-haiku-4-5": "Haiku 4.5",
 }
 
@@ -98,6 +100,9 @@ def cost_of(r):
         return 0.0
     pin, pout, pcr = p
     c = (r[4] * pin + r[5] * pout + r[6] * pin * 1.25 + r[7] * pin * 2 + r[8] * pcr) / 1e6
+    for model, (limit, times) in LONG_PROMPT.items():
+        if r[2].startswith(model) and r[4] + r[6] + r[7] + r[8] > limit:
+            c *= times
     return c * (2 if r[9] else 1)
 
 

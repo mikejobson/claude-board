@@ -119,6 +119,24 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(merged["today"]["total"], 1500)
         self.assertAlmostEqual(merged["today"]["cost"], 1.5)
 
+    def test_a_quiet_computer_isnt_busy(self):
+        mid, token = self.board.pair()
+        u = usage()
+        self.board.push(mid, token, {"usage": u, "sessions": [
+            {"id": "a", "state": "working"}, {"id": "b", "state": "needs_you", "kind": "permission"}, {"id": "c", "state": "done"}]})
+        st = self.s.board_state()
+        self.assertEqual([x["state"] for x in st["sessions"]], ["working", "needs_you", "done"])
+        self.assertEqual(st["usage"]["active_sessions"], 1)
+        path = self.s.MDATA / f"{mid}.json"
+        snap = self.s.read_json(path)
+        snap["seen_at"] -= 3600
+        snap["usage"]["generated_at"] -= 3600
+        self.s.write_json(path, snap)
+        st = self.s.board_state()
+        self.assertEqual([x["state"] for x in st["sessions"]], ["idle", "idle", "done"])
+        self.assertEqual(st["usage"]["active_sessions"], 0)
+        self.assertEqual(st["usage"]["today"]["total"], 1000)  # its usage still counts
+
     # ---- weather
     def test_forecast_alerts(self):
         hours = [{"time": "2026-12-21T%02d:00" % h, "temperature_2m": 4, "precipitation": 0, "snowfall": 0,

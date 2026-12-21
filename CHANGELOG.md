@@ -3,6 +3,12 @@
 Each `## X.Y.Z` section becomes that release's notes on GitHub, and the board shows its
 first few lines when it offers the update. Keep them short and about what changes for you.
 
+## 0.7.3
+
+- A computer that has gone to sleep no longer looks busy, so the screensaver starts when it should.
+- "Needs you" clears when you press Esc at a permission prompt (Claude Code 2.1.335 or later).
+- Opus 5.6 and Sonnet 5.6 have their own names and prices; Haiku 5.5 is priced right for prompts over 100k tokens.
+
 ## 0.7.2
 
 - The settings page on a computer has the board's layout: a menu beside two columns.
