@@ -8,6 +8,7 @@
 | `pi/web/settings.js`, `settings.css` | Pi, in Chromium | The settings, shared by the board's Settings page and `settings.html` |
 | `pi/web/settings.html` | Your phone or computer | The settings from another device, behind the PIN |
 | `pi/web/server.py` | Pi | Serves the board on port 8080; pairs computers and takes their uploads; adds up usage across them; fetches news, releases, weather and warnings; reads and saves settings; town search; connection check; turns the screen off at night |
+| `pi/extension/` | Pi, in Chromium | Lets the board show your own web apps: embedding, swipes from the edges, typing |
 | `pi/bin/kiosk-start.sh` | Pi, at login | Starts the server, waits for it, then runs Chromium in kiosk mode and restarts it if it exits |
 | `pi/bin/claude-board-server.sh` | Pi | Keeps `server.py` running |
 | `pi/bin/kiosk-restart.sh` | Pi, by hand | Restarts the kiosk inside the running desktop session (works over SSH) |
@@ -132,6 +133,35 @@ On the board:
   finishes, a banner for that session, and the critter celebrates.
 - **Sessions page:** comes round in the rotation only while a session is
   working, waiting or recently finished.
+
+## Your own web apps
+
+Each app added in Settings, Apps is a frame over the whole screen, after
+Weather in the swipe order. The last two you used stay loaded. An app gives way
+to the board after the time you set without a touch, or after 40 seconds when
+it came up by itself in the rotation.
+
+A web page can't do this alone: most apps, Home Assistant included, refuse to
+be embedded (`X-Frame-Options`), and touches in a frame never reach the page
+around it. So the kiosk's Chromium loads a small extension, `pi/extension`:
+
+- `background.js` removes the `X-Frame-Options` header from the answers of the
+  apps you added, and only when the board or the app itself asked for them.
+  The app's own settings stay as they are, and other browsers aren't affected.
+- `app.js` runs inside the apps. It tells the board about swipes that start
+  within 36 pixels of an edge, that the screen was touched, and that a text box
+  is in use, and types what the board's keyboard sends. It doesn't read the page.
+
+The frames are sandboxed: an app can't replace the board or open windows, and as
+another site it can't read the board's data. What it can't do:
+
+- Apps that forbid embedding with `Content-Security-Policy: frame-ancestors`
+  don't open. The board leaves that header alone, because it also protects the app.
+- Apps that sign in with cookies may not stay signed in, as browsers hold back
+  cookies in frames from another site. Home Assistant doesn't use them.
+
+Chromium only loads extensions when it starts, so an update that changes the
+extension restarts the kiosk once.
 
 ## Night mode
 

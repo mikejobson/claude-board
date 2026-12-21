@@ -55,13 +55,13 @@
 .osk button { width: 104px; height: 58px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
   font: inherit; font-size: 22px; font-weight: 600; }
 .osk button:active { background: var(--line); }
-.osk .wide { width: 150px; font-size: 17px; } .osk .space { width: 520px; font-size: 16px; color: var(--muted); }
+.osk .wide { width: 132px; font-size: 17px; } .osk .space { width: 230px; font-size: 16px; color: var(--muted); }
 
 /* Sections: the board shows one at a time, beside a menu; the phone page shows them all. */
 .set-paged [data-for] { display: none; }
 .set-paged[data-sec="loc"] [data-for="loc"], .set-paged[data-sec="screen"] [data-for="screen"],
 .set-paged[data-sec="alerts"] [data-for="alerts"], .set-paged[data-sec="computers"] [data-for="computers"],
-.set-paged[data-sec="check"] [data-for="check"] { display: flex; }
+.set-paged[data-sec="check"] [data-for="check"], .set-paged[data-sec="apps"] [data-for="apps"] { display: flex; }
 .set-paged .set-alerts { grid-column: span 2; }
 .set-nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .set-nav button { height: 62px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--muted);
@@ -115,3 +115,19 @@
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; word-break: normal; overflow-wrap: anywhere; user-select: all; }
 .set-addrs button { height: 40px; font-size: 14px; padding: 0 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .set-cmd.copied { border-color: var(--ok); }
+
+/* your own web apps */
+.set-q.typing { border-color: var(--clay); }
+.set-addapp { display: flex; flex-direction: column; gap: 10px; }
+.set-addapp .set-q { flex: none; width: 100%; }
+.set-icons { display: flex; gap: 8px; }
+.set-icons button { flex: 1; height: 54px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; }
+.set-icons button.on { color: var(--clay); border-color: var(--clay); background: color-mix(in srgb, var(--clay) 18%, var(--panel)); }
+.set-icons svg, .set-app .ic svg { width: 26px; height: 26px; vertical-align: middle; }
+.set-app { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel2); flex: none; }
+.set-app .ic { color: var(--clay); flex: none; }
+.set-app .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-app .nm b, .set-app .nm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-app .nm b { font-size: 16px; } .set-app .nm span { font-size: 13px; color: var(--muted); }
+.set-app .bt { display: flex; gap: 6px; } .set-app .bt .set-btn { margin: 0; padding: 0 11px; }
+.set-app .on { color: var(--clay); border-color: color-mix(in srgb, var(--clay) 60%, var(--line)); }

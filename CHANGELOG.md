@@ -3,6 +3,13 @@
 Each `## X.Y.Z` section becomes that release's notes on GitHub, and the board shows its
 first few lines when it offers the update. Keep them short and about what changes for you.
 
+## 0.8.0
+
+- Your own web apps on the board, full screen: add Home Assistant or others in Settings, Apps, then swipe to them past Weather or from Home.
+- In an app, swipe in from the left or right edge for the next one, or up from the bottom edge for the board. Alerts still show on top.
+- The on-screen keyboard has capitals and symbols, and works inside apps, for signing in.
+- Swiping between pages is more reliable on touchscreens.
+
 ## 0.7.3
 
 - A computer that has gone to sleep no longer looks busy, so the screensaver starts when it should.

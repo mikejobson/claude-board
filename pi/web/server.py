@@ -66,11 +66,14 @@ DEFAULTS = {"location": DEFAULT_LOCATION, "units": "metric", "screensaver_minute
             "rotate": ["home", "sessions", "usage", "status", "news", "weather"], "remote": False,
             "alert_needs_you": True, "alert_finished": 2,
             "night_mode": "dim", "night_start": "23:00", "night_end": "07:00",
-            "weather_alerts": "all"}
+            "weather_alerts": "all", "apps": [], "app_return": 5}
 PAGES = ("home", "sessions", "usage", "status", "news", "weather")
 SAVER_CHOICES = (0, 15, 30, 60, 120)
 FINISHED_CHOICES = (0, 1, 2, 5, 10)
 NIGHT_MODES = ("off", "dim", "sleep")
+APP_ICONS = ("home", "chart", "camera", "music", "calendar", "globe")
+MAX_APPS = 6
+RETURN_CHOICES = (1, 2, 5, 15, 0)   # minutes without a touch before an app gives way to the board; 0: never
 WX_ALERT_CHOICES = ("all", "official", "off")
 STATES = ("working", "needs_you", "done", "idle")
 QUIET = 10 * 60                   # computers upload every 2 minutes; silent this long, one is asleep or off
@@ -272,6 +275,37 @@ def clock_time(v):
     return v
 
 
+def clean_apps(items):
+    """Your own web apps, shown full screen on the board: [{id, name, url, icon, rotate}]."""
+    if not isinstance(items, list) or len(items) > MAX_APPS:
+        raise ValueError(f"The board can hold {MAX_APPS} apps")
+    out = []
+    for a in items:
+        if not isinstance(a, dict):
+            raise ValueError("an app needs a name and an address")
+        url = str(a.get("url") or "").strip()
+        if url and "://" not in url:
+            url = "http://" + url
+        try:
+            u = urllib.parse.urlsplit(url)
+            host, port = (u.hostname or "").lower(), u.port
+        except ValueError:
+            host = ""
+        if not host or u.scheme not in ("http", "https") or len(url) > 500 or not re.fullmatch(r"[!-~]+", url):
+            raise ValueError("That address doesn't look right. It should be like http://homeassistant.local:8123")
+        if u.username is not None or u.password is not None:
+            raise ValueError("Leave the user name and password out of the address, and sign in on the board")
+        if port == PORT and host in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError("That's the board itself")
+        aid = str(a.get("id") or "")
+        if not re.fullmatch(r"[0-9a-f]{8}", aid) or any(x["id"] == aid for x in out):
+            aid = secrets.token_hex(4)
+        name = re.sub(r"[\x00-\x1f<>]", "", str(a.get("name") or "")).strip()[:24]
+        out.append({"id": aid, "name": name or host[:24], "url": url, "rotate": bool(a.get("rotate")),
+                    "icon": a.get("icon") if a.get("icon") in APP_ICONS else "globe"})
+    return out
+
+
 def clean(change):
     """Check a settings change; returns the accepted fields or raises ValueError."""
     out = {}
@@ -317,6 +351,12 @@ def clean(change):
         if change["weather_alerts"] not in WX_ALERT_CHOICES:
             raise ValueError(f"weather_alerts is one of {WX_ALERT_CHOICES}")
         out["weather_alerts"] = change["weather_alerts"]
+    if "apps" in change:
+        out["apps"] = clean_apps(change["apps"])
+    if "app_return" in change:
+        if int(change["app_return"]) not in RETURN_CHOICES:
+            raise ValueError(f"app_return is one of {RETURN_CHOICES}")
+        out["app_return"] = int(change["app_return"])
     if "new_pin" in change:
         out["pin"] = f"{secrets.randbelow(10**6):06d}"
     return out
@@ -869,7 +909,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(news if path == "/api/news" else weather)
         if path == "/api/settings":
             out = {"settings": settings(), "host": host_info(), "pages": PAGES, "saver_choices": SAVER_CHOICES,
-                   "finished_choices": FINISHED_CHOICES, "machines": public_machines(), "local": self.local(),
+                   "finished_choices": FINISHED_CHOICES, "return_choices": RETURN_CHOICES, "max_apps": MAX_APPS,
+                   "machines": public_machines(), "local": self.local(),
                    "pairing": pairing_state()}
             if self.local():
                 out["pin"] = pin()

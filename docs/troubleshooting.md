@@ -101,6 +101,15 @@ Check the touchscreen appears in `libinput list-devices`. The board uses
 ordinary clicks and taps, so if taps work on the desktop they'll work on the
 board.
 
+## An app doesn't open
+
+- **"Apps start working once the board has restarted":** Chromium hasn't loaded
+  the board's extension yet. Run `~/.local/bin/kiosk-restart.sh` on the Pi, or
+  turn it off and on.
+- **"… didn't open":** open the same address in a browser on another device. If
+  it works there, use the app's IP address in case the Pi can't look up its name.
+  Some apps forbid being shown inside another page; those can't be used here.
+
 ## Taking a screenshot of the Pi's screen
 
 From an SSH session:

@@ -66,6 +66,26 @@ class ServerTest(unittest.TestCase):
         status, _ = self.board.request("POST", "/api/settings", {"units": "imperial"})
         self.assertEqual(status, 403)
 
+    # ---- apps
+    def test_apps(self):
+        save = lambda apps: self.board.local_post("/api/settings", {"apps": apps})
+        status, out = save([{"name": "Home <Assistant>", "url": "homeassistant.local:8123", "icon": "home", "rotate": True}])
+        self.assertEqual(status, 200, out)
+        app = out["settings"]["apps"][0]
+        self.assertEqual((app["name"], app["url"], app["icon"], app["rotate"]),
+                         ("Home Assistant", "http://homeassistant.local:8123", "home", True))
+        _, out = save([app, {"url": "https://example.org/x?y=1", "icon": "nope", "id": app["id"]}])
+        ids = [a["id"] for a in out["settings"]["apps"]]
+        self.assertEqual(ids[0], app["id"])   # keeps its id
+        self.assertEqual(len(set(ids)), 2)
+        self.assertEqual(out["settings"]["apps"][1]["name"], "example.org")
+        for bad in ("", "javascript:alert(1)", "javascript://x/%0aalert(1)", "file:///etc/passwd", "http://", "http://a b/",
+                    "http://me:secret@example.org", "http://example.org:99999", f"http://127.0.0.1:{self.s.PORT}/", "data:text/html,x"):
+            self.assertEqual(save([{"name": "x", "url": bad}])[0], 400, bad)
+        self.assertEqual(save([{"url": "http://example.org"}] * 7)[0], 400)
+        self.assertEqual(len(self.s.settings()["apps"]), 2)   # refused changes change nothing
+        self.assertEqual(self.board.local_post("/api/settings", {"app_return": 3})[0], 400)
+
     # ---- pairing
     def test_pairing_needs_the_code_once(self):
         status, out = self.board.request("POST", "/api/pair", {"code": "123456", "name": "x"})

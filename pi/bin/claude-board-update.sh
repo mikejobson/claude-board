@@ -37,6 +37,7 @@ echo "[update] $(date) installing $WANT over $OLD"
 rm -rf "$PREV" && mkdir -p "$PREV/bin"
 cp "$APP"/*.html "$APP"/*.js "$APP"/*.css "$APP"/*.py "$PREV/" 2>/dev/null
 [ -f "$APP/VERSION" ] && cp "$APP/VERSION" "$PREV/"
+[ -d "$APP/extension" ] && cp -R "$APP/extension" "$PREV/"
 cp "$BIN"/kiosk-start.sh "$BIN"/kiosk-restart.sh "$BIN"/claude-board-server.sh "$PREV/bin/" 2>/dev/null
 
 if bash "$NEW/pi/install.sh"; then
@@ -44,6 +45,11 @@ if bash "$NEW/pi/install.sh"; then
         if healthy "$WANT"; then
             echo "[update] $WANT is running"
             result true "$WANT" "Updated to $WANT"
+            # Chromium only loads the extension (for apps) when it starts.
+            if ! diff -rq "$PREV/extension" "$APP/extension" >/dev/null 2>&1 && pgrep -f "kiosk-start\.sh" >/dev/null; then
+                echo "[update] restarting the kiosk for its new extension"
+                "$BIN/kiosk-restart.sh"
+            fi
             tidy
             exit 0
         fi
@@ -55,7 +61,9 @@ else
 fi
 
 # Go back.
-cp "$PREV"/* "$APP/" 2>/dev/null
+cp "$PREV"/* "$APP/" 2>/dev/null   # files only; the extension is a folder
+rm -rf "$APP/extension"
+[ -d "$PREV/extension" ] && cp -R "$PREV/extension" "$APP/"
 [ -f "$PREV/VERSION" ] || rm -f "$APP/VERSION"
 cp "$PREV"/bin/*.sh "$BIN/" 2>/dev/null
 pkill -f "^/usr/bin/python3 server.py$" || true   # claude-board-server.sh starts the old one again

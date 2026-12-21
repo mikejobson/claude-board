@@ -113,6 +113,13 @@ On the board, open **More → Settings**:
   layout, and you can pair from it: **Pair a computer** there gives a command
   with the code already in it and a **Copy** button, so on the computer you're
   adding it's one paste into Terminal. The page says when it has paired.
+- **Apps:** your own web apps, full screen on the board. Give one a name and
+  an address (for Home Assistant, such as `homeassistant.local:8123`), then swipe
+  left past Weather, or right from Home. In an app, swipe in from the left or right
+  edge for the next one, or up from the bottom edge to go back to the board.
+  **Rotates** makes it come round with the other pages. Sign in on the board's
+  screen once; anyone at the screen can use the app, so give it a user without
+  admin rights.
 - **Check:** whether each computer, plan limits, weather, news and the status
   page are arriving, and how to fix whichever isn't.
 

@@ -8,7 +8,59 @@
   const PAGE_NAMES = { home: "Home", sessions: "Sessions", usage: "Usage", status: "Status", news: "News", weather: "Weather" };
   const SAVER_NAMES = { 0: "Off", 15: "15 min", 30: "30 min", 60: "1 hour", 120: "2 hours" };
   const FINISHED_NAMES = { 0: "Off", 1: "1 min", 2: "2 min", 5: "5 min", 10: "10 min" };
-  const SECTIONS = [["loc", "Weather"], ["screen", "Screen"], ["alerts", "Alerts"], ["computers", "Computers"], ["check", "Check"]];
+  const SECTIONS = [["loc", "Weather"], ["screen", "Screen"], ["alerts", "Alerts"], ["apps", "Apps"], ["computers", "Computers"], ["check", "Check"]];
+
+  window.APP_ICONS = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-5.5h4V20"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 16v-4M12.5 16V8M17 16v-6"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V6l10-2v12"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18"/></svg>',
+  };
+
+  // ---------- on-screen keyboard (the Pi has no other) ----------
+  // One at a time, for the settings' text boxes and for the apps. opts: key(k) gets a character or
+  // "back", "clear", "go"; go: the label of the enter key; caps: start with a capital; onClose.
+  const LAYERS = {
+    letters: ["1234567890", "qwertyuiop", "asdfghjkl'", "⇧zxcvbnm-⌫"],
+    symbols: ["1234567890", "!@£$%^&*()", "_=+[]{}#~\\", ";\"|<>?`€⌫"],
+  };
+  window.BoardKeys = {
+    el: null, opts: null,
+    open(opts) {
+      this.close();
+      let layer = "letters", shift = !!opts.caps;
+      const el = this.el = document.createElement("div");
+      this.opts = opts;
+      el.className = "osk";
+      const draw = () => {
+        const key = (k, label = k, cls = "") => `<button class="${cls}" data-k="${esc(k)}">${esc(label)}</button>`;
+        el.innerHTML = LAYERS[layer].map(r => `<div>${[...r].map(k => k === "⇧" ? key("shift", "⇧", "wide" + (shift ? " primary" : "")) : k === "⌫" ? key("back", "⌫", "wide")
+          : key(shift && layer === "letters" ? k.toUpperCase() : k)).join("")}</div>`).join("")
+          + `<div>${key("layer", layer === "letters" ? "#+=" : "abc", "wide")}${[",", ".", "/", ":"].map(k => key(k)).join("")}${key(" ", "space", "space")}
+            ${key("clear", "Clear", "wide")}${key("go", opts.go || "Enter", "wide primary")}${key("close", "Hide", "wide")}</div>`;
+      };
+      draw();
+      document.body.appendChild(el);
+      el.addEventListener("mousedown", e => e.preventDefault());   // the text box keeps the focus, also one inside an app
+      el.addEventListener("click", e => {
+        const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return;
+        e.stopPropagation();
+        if (k === "close") return this.close();
+        if (k === "shift") { shift = !shift; return draw(); }
+        if (k === "layer") { layer = layer === "letters" ? "symbols" : "letters"; return draw(); }
+        opts.key(k);
+        if (shift && k.length === 1) { shift = false; draw(); }
+      });
+    },
+    close() {
+      if (!this.el) return;
+      this.el.remove(); this.el = null;
+      const o = this.opts; this.opts = null;
+      o.onClose?.();
+    },
+  };
 
   function ago(sec) {
     if (sec == null) return "never";
@@ -26,6 +78,7 @@
   window.BoardSettings = function (root, opts = {}) {
     let state = null, results = [], searching = false, message = "", health = null, section = "loc", removing = null, app = null;
     let pairAddr = null, pairPoll = null, pairedBefore = 0;
+    let draft = { name: "", url: "", icon: "home" }, typing = null;   // the app being added
     const paged = () => typeof opts.nav === "function" ? !!opts.nav() : !!opts.nav;
     const repo = () => app?.repo || "mikejobson/claude-board";
     const getCmd = args => `curl -fsSL https://raw.githubusercontent.com/${repo()}/main/get.sh | bash -s -- ${args}`;
@@ -89,7 +142,8 @@
         state = { ...state, ...out };
         opts.onChange?.(state.settings);
         note(text || "Saved");
-      } catch (e) { note(e.message); }
+        return true;
+      } catch (e) { note(e.message); return false; }
     }
     async function action(path, body, text) {
       try { state = { ...state, ...(await api(path, body || {})) }; if (text) note(text); else render(); }
@@ -105,7 +159,7 @@
       if (section === "computers") renderComputers();
     }
     async function search() {
-      const q = root.querySelector(".set-q").value.trim();
+      const q = root.querySelector(".set-town").value.trim();
       if (q.length < 2) return;
       searching = true; results = []; message = ""; render();
       try {
@@ -123,7 +177,7 @@
 
     function render() {
       if (!state) { root.innerHTML = `<div class="set-card"><div class="set-quiet">Loading settings…</div></div>`; return; }
-      const s = state.settings, q = root.querySelector(".set-q")?.value || "";
+      const s = state.settings, q = root.querySelector(".set-town")?.value || "";
       const host = state.host || {};
       const url = `http://${host.mdns}:${host.port}/settings`;
       root.classList.toggle("set-paged", paged());
@@ -134,7 +188,7 @@
       <section class="set-card set-loc" data-for="loc">
         <span class="set-label">Weather location</span>
         <div class="set-place"><b>${esc(s.location.name)}</b><span>${esc(s.location.detail || `${s.location.lat}, ${s.location.lon}`)}</span></div>
-        <form class="set-search"><input class="set-q" placeholder="Search for a town or city" autocomplete="off" ${opts.osk ? "readonly inputmode=\"none\"" : ""} value="${esc(q)}">
+        <form class="set-search"><input class="set-q set-town" placeholder="Search for a town or city" autocomplete="off" ${opts.osk ? "readonly inputmode=\"none\"" : ""} value="${esc(q)}">
           <button class="set-btn primary" type="submit">${searching ? "…" : "Search"}</button></form>
         <div class="set-results">${results.map((r, i) => `<button class="set-result" data-pick="${i}"><b>${esc(r.name)}</b><span>${esc(r.detail)}</span></button>`).join("")}</div>
       </section>
@@ -177,6 +231,7 @@
         <div class="set-note">${s.alert_finished ? `Shows when a reply that took ${s.alert_finished} minute${s.alert_finished > 1 ? "s" : ""} or more is done, so quick back-and-forth doesn't set it off.` : "Off."}</div>
         <div class="set-note">These need Claude Code's hooks on each computer, which the installer adds. Sessions that were already open when you installed start reporting after a restart.</div>
       </section>
+      ${renderApps()}
       <section class="set-card set-computers" data-for="computers"><div class="set-comp"></div>
         <span class="set-label">Change settings from your phone or computer</span>
         <div class="set-remote">${toggle(s.remote, "remote")}
@@ -312,39 +367,95 @@
       box.innerHTML = rows.map(([st, name, text, fix]) => `<div class="set-row ${st}"><i></i><div><b>${name}</b><span>${text}</span>${fix ? `<small>${fix}</small>` : ""}</div></div>`).join("");
     }
 
-    // ---------- on-screen keyboard (the Pi has no other) ----------
-    let osk = null;
-    function openOsk() {
-      if (!opts.osk || osk) return;
-      const rows = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-,"];
-      osk = document.createElement("div");
-      osk.className = "osk";
-      osk.innerHTML = rows.map(r => `<div>${[...r].map(k => `<button data-k="${esc(k)}">${esc(k)}</button>`).join("")}${r[0] === "z" ? `<button class="wide" data-k="back">⌫</button>` : ""}</div>`).join("")
-        + `<div><button class="wide" data-k="clear">Clear</button><button class="space" data-k=" ">space</button><button class="wide primary" data-k="go">Search</button><button class="wide" data-k="close">Hide</button></div>`;
-      document.body.appendChild(osk);
-      osk.addEventListener("click", e => {
-        const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return;
-        e.stopPropagation();
-        const input = root.querySelector(".set-q"); if (!input) return;
-        if (k === "back") input.value = input.value.slice(0, -1);
-        else if (k === "clear") input.value = "";
-        else if (k === "close") closeOsk();
-        else if (k === "go") { closeOsk(); search(); }
-        else input.value = (input.value + (input.value ? k : k.toUpperCase())).slice(0, 60);
-        opts.onActivity?.();
+    // ---------- typing on the board ----------
+    function openOsk(input) {
+      if (!opts.osk) return;
+      const town = input.matches(".set-town"), draftKey = input.dataset.draft;
+      const find = () => root.querySelector(town ? ".set-town" : `[data-draft="${draftKey}"]`);   // drawing the page again replaces it
+      BoardKeys.open({
+        go: town ? "Search" : draftKey === "name" ? "Next" : "Add", caps: town || draftKey === "name", onClose: () => { typing = null; find()?.classList.remove("typing"); },
+        key: k => {
+          opts.onActivity?.();
+          const el = find(); if (!el) return;
+          if (k === "go") {
+            if (draftKey === "name") return openOsk(root.querySelector('[data-draft="url"]'));
+            closeOsk();
+            return town ? search() : addApp();
+          }
+          el.value = k === "back" ? el.value.slice(0, -1) : k === "clear" ? "" : (el.value + k).slice(0, town ? 60 : 300);
+          el.scrollLeft = el.scrollWidth;
+          if (draftKey) draft[draftKey] = el.value;
+        },
       });
+      typing = draftKey || null;   // after open(), which closes the last one
+      find().classList.add("typing");
     }
-    function closeOsk() { osk?.remove(); osk = null; }
+    function closeOsk() { BoardKeys.close(); }
 
-    root.addEventListener("submit", e => { e.preventDefault(); closeOsk(); search(); });
+    // ---------- your own web apps ----------
+    const appList = () => state.settings.apps || [];
+    async function addApp() {
+      if (!draft.url.trim()) return note("Type the app's address first.");
+      if (await save({ apps: [...appList(), { ...draft }] }, "Added. Swipe past the last page to see it.")) { draft = { name: "", url: "", icon: "home" }; render(); }
+    }
+    const changeApp = (id, change, text) => save({ apps: appList().map(a => a.id === id ? { ...a, ...change } : a) }, text);
+    function renderApps() {
+      const s = state.settings, apps = appList(), max = state.max_apps || 6;
+      const ro = opts.osk ? 'readonly inputmode="none"' : "";
+      return `
+      <section class="set-card set-apps" data-for="apps">
+        <span class="set-label">Your apps</span>
+        ${apps.length ? `<div class="set-rows">${apps.map((a, i) => `<div class="set-app"><span class="ic">${APP_ICONS[a.icon] || APP_ICONS.globe}</span>
+          <div class="nm"><b>${esc(a.name)}</b><span>${esc(a.url)}</span></div>
+          <div class="bt">${i ? `<button class="set-btn small" data-appup="${a.id}" aria-label="Move up">↑</button>` : ""}
+            <button class="set-btn small ${a.rotate ? "on" : ""}" data-approtate="${a.id}">${a.rotate ? "✓ " : ""}Rotates</button>
+            <button class="set-btn small ${removing === a.id ? "danger" : ""}" data-appdel="${a.id}">${removing === a.id ? press() + " to remove" : "Remove"}</button></div></div>`).join("")}</div>
+          <span class="set-label">Back to the board after</span>
+          ${seg((state.return_choices || [1, 2, 5, 15, 0]).map(m => [m, m ? m + " min" : "Never"]), s.app_return, "return")}
+          <div class="set-note">Counted from the last touch. Alerts, night mode and the screensaver work over apps too.</div>`
+          : `<div class="set-note">Web pages from your own network, such as Home Assistant, full screen on the board. Add one to get started.</div>`}
+        <div class="set-note">On the board, swipe left past Weather, or right from Home. In an app, swipe in from the left or right edge
+          for the next one, or up from the bottom edge to go back to the board. They're under More too.</div>
+      </section>
+      <section class="set-card set-newapp" data-for="apps">
+        <span class="set-label">Add an app</span>
+        ${apps.length >= max ? `<div class="set-note">The board can hold ${max}. Remove one to add another.</div>` : `<form class="set-addapp">
+          <input class="set-q ${typing === "name" ? "typing" : ""}" data-draft="name" placeholder="Name, such as Home Assistant" maxlength="24" autocomplete="off" ${ro} value="${esc(draft.name)}">
+          <input class="set-q ${typing === "url" ? "typing" : ""}" data-draft="url" placeholder="homeassistant.local:8123" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" ${ro} value="${esc(draft.url)}">
+          <div class="set-icons">${Object.entries(APP_ICONS).map(([k, svg]) => `<button type="button" class="${draft.icon === k ? "on" : ""}" data-icon="${k}" aria-label="${k}">${svg}</button>`).join("")}</div>
+          <button class="set-btn primary" type="submit">Add</button></form>`}
+        <div class="set-note">Sign in to the app on the board's screen; it stays signed in. Anyone at the screen can use it, so give it a user without
+          admin rights. Some apps don't allow being shown this way.</div>
+      </section>`;
+    }
+
+    root.addEventListener("submit", e => { e.preventDefault(); closeOsk(); e.target.matches(".set-addapp") ? addApp() : search(); });
+    root.addEventListener("input", e => { const k = e.target.dataset.draft; if (k) draft[k] = e.target.value; });
     root.addEventListener("click", e => {
       const t = e.target;
       let el;
-      if (t.closest(".set-q")) return openOsk();
+      if ((el = t.closest(".set-q"))) return openOsk(el);
+      if ((el = t.closest("[data-icon]"))) { draft.icon = el.dataset.icon; return render(); }
+      if ((el = t.closest("[data-return]"))) return save({ app_return: +el.dataset.return });
+      if ((el = t.closest("[data-approtate]"))) {
+        const a = appList().find(x => x.id === el.dataset.approtate);
+        return changeApp(a.id, { rotate: !a.rotate }, a.rotate ? `${a.name} only shows when you swipe to it.` : `${a.name} comes round with the other pages.`);
+      }
+      if ((el = t.closest("[data-appup]"))) {
+        const list = [...appList()], i = list.findIndex(a => a.id === el.dataset.appup);
+        if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; return save({ apps: list }); }
+        return;
+      }
+      if ((el = t.closest("[data-appdel]"))) {
+        const id = el.dataset.appdel;
+        if (removing !== id) { removing = id; render(); setTimeout(() => { if (removing === id) { removing = null; render(); } }, 4000); return; }
+        removing = null;
+        return save({ apps: appList().filter(a => a.id !== id) }, "Removed.");
+      }
       if ((el = t.closest("[data-nav]"))) { section = el.dataset.nav; closeOsk(); removing = null; render(); if (section === "check" || section === "computers") checkHealth(); return; }
       if ((el = t.closest("[data-pick]"))) {
         const r = results[+el.dataset.pick]; results = [];
-        root.querySelector(".set-q").value = "";
+        root.querySelector(".set-town").value = "";
         return save({ location: r }, `Location set to ${r.name}`);
       }
       if ((el = t.closest("[data-units]"))) return save({ units: el.dataset.units });

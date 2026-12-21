@@ -36,6 +36,8 @@ done
 echo "Installing the board into $APP"
 mkdir -p "$APP/data/machines" "$BIN"
 cp "$HERE"/web/*.html "$HERE"/web/*.js "$HERE"/web/*.css "$HERE/web/server.py" "$HERE/../shared/release.py" "$APP/"
+rm -rf "$APP/extension.new" && cp -R "$HERE/extension" "$APP/extension.new"
+rm -rf "$APP/extension" && mv "$APP/extension.new" "$APP/extension"
 cp "$HERE/../VERSION" "$APP/VERSION"
 echo "Version $(cat "$APP/VERSION")"
 [ -f "$APP/config.json" ] || cp "$HERE/config.example.json" "$APP/config.json"

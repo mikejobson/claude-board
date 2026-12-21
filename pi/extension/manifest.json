@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Board apps",
+  "version": "1",
+  "description": "Lets Claude Board show your own web apps full screen: swipes from the edges, the on-screen keyboard, and embedding of the apps you added.",
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["http://127.0.0.1/*", "http://localhost/*"], "js": ["board.js"], "run_at": "document_start" },
+    { "matches": ["http://*/*", "https://*/*"], "js": ["app.js"], "run_at": "document_start", "all_frames": true }
+  ]
+}
