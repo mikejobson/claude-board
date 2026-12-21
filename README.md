@@ -58,6 +58,7 @@ matches your local weather.
 - **Screensaver:** after an hour (you choose) with no touches and no Claude
   Code running, a sleeping critter, a large clock and the weather, drifting
   so nothing burns in.
+- **Sleep:** under More, turns the screen off until you tap it or Claude needs you.
 - **Your own web apps:** Home Assistant or anything else on your network, full
   screen, a swipe away. Alerts still show on top. Add them in Settings, Apps.
 - **Night mode:** between the hours you set, the board dims, or turns the

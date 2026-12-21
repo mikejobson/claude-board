@@ -176,6 +176,12 @@ Either way the screensaver starts after 5 minutes without a touch, even if
 Claude Code is busy, and an alert or a touch brings the screen back. Add
 `?night=1` to the board's URL to see night mode now.
 
+## Sleep
+
+**More, Sleep** turns the screen off straight away, whatever the time or night
+mode. A tap wakes it, and does nothing else. So does Claude needing you, if those
+alerts are on. Sessions that are busy or finish don't.
+
 ## Weather warnings
 
 - **Official:** in Europe from MeteoAlarm's feed for your country, keeping

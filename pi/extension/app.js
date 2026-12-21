@@ -14,32 +14,44 @@
   let from = null, taken = false, told = 0;
   const at = t => parent === top ? { x: t.clientX, y: t.clientY, w: innerWidth, h: innerHeight }
     : { x: t.screenX, y: t.screenY, w: screen.width, h: screen.height };
-  addEventListener("touchstart", e => {
-    if (Date.now() - told > 1000) { told = Date.now(); tell("touch"); }
-    from = null; taken = false;
-    if (e.touches.length !== 1) return;
-    const p = at(e.touches[0]);
-    const edge = p.x <= EDGE ? "left" : p.x >= p.w - EDGE ? "right" : p.y >= p.h - EDGE ? "bottom" : null;
-    if (edge) from = { ...p, edge };
-  }, { capture: true, passive: true });
   const moved = t => { const p = at(t); return from.edge === "left" ? p.x - from.x : from.edge === "right" ? from.x - p.x : from.y - p.y; };
   const drift = t => { const p = at(t); return Math.abs(from.edge === "bottom" ? p.x - from.x : p.y - from.y); };
-  addEventListener("touchmove", e => {
+  const keep = e => { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); };   // the app doesn't get this one
+  function down(t) {
+    if (Date.now() - told > 1000) { told = Date.now(); tell("touch"); }
+    from = null; taken = false;
+    if (!t) return;   // more than one finger
+    const p = at(t);
+    const edge = p.x <= EDGE ? "left" : p.x >= p.w - EDGE ? "right" : p.y >= p.h - EDGE ? "bottom" : null;
+    if (edge) from = { ...p, edge };
+  }
+  function move(e, t) {
     if (!from) return;
-    const far = moved(e.touches[0]), off = drift(e.touches[0]);
+    const far = moved(t), off = drift(t);
     if (!taken && off > 12 && off > far) { from = null; return; }   // scrolling, or the other way
     if (far > 8) taken = true;
-    if (taken) { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); }
-  }, { capture: true, passive: false });
-  addEventListener("touchend", e => {
-    if (!from || !taken) { from = null; return; }
-    const far = moved(e.changedTouches[0]);
-    if (e.cancelable) e.preventDefault();
-    e.stopImmediatePropagation();
-    if (far >= FAR) tell("swipe", { edge: from.edge });
+    if (taken) keep(e);
+  }
+  function up(e, t) {   // true if it was a swipe
+    const swipe = from && taken, edge = from?.edge, far = swipe ? moved(t) : 0;
     from = null; taken = false;
-  }, { capture: true, passive: false });
+    if (!swipe) return false;
+    keep(e);
+    if (far >= FAR) tell("swipe", { edge });
+    return true;
+  }
+  const opts = { capture: true, passive: false };
+  addEventListener("touchstart", e => down(e.touches.length === 1 && e.touches[0]), { capture: true, passive: true });
+  addEventListener("touchmove", e => move(e, e.touches[0]), opts);
+  addEventListener("touchend", e => up(e, e.changedTouches[0]), opts);
   addEventListener("touchcancel", () => { from = null; taken = false; }, true);
+  // Raspberry Pi OS can pass a touchscreen on as a mouse ("mouse emulation"), so dragging does the same.
+  let eatClick = false;
+  addEventListener("mousedown", e => { if (e.button === 0) down(e); }, true);
+  addEventListener("mousemove", e => { if (e.buttons & 1) move(e, e); else from = null; }, true);
+  addEventListener("mouseup", e => { if (up(e, e)) { eatClick = true; setTimeout(() => eatClick = false, 50); } }, true);
+  addEventListener("click", e => { if (eatClick) { eatClick = false; keep(e); } }, true);
+  for (const what of ["selectstart", "dragstart"]) addEventListener(what, e => { if (from) e.preventDefault(); }, true);
 
   // ---------- typing ----------
   let field = null;

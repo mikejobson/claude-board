@@ -71,6 +71,8 @@ const until = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (
 const touch = (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
 const swipe = async (x1, y1, x2, y2) => { await touch("touchStart", x1, y1); for (let i = 1; i <= 8; i++) { await touch("touchMove", x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8); await sleep(16); } await touch("touchEnd"); await sleep(900); };
 const tap = async (x, y) => { await touch("touchStart", x, y); await sleep(40); await touch("touchEnd"); await sleep(250); };
+const mouse = (type, x, y, buttons = 1) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+const drag = async (x1, y1, x2, y2) => { await mouse("mousePressed", x1, y1); for (let i = 1; i <= 8; i++) { await mouse("mouseMoved", x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8); await sleep(16); } await mouse("mouseReleased", x2, y2, 0); await sleep(900); };
 const key = async k => { const r = await ev(`(() => { const b = document.querySelector('.osk [data-k="${k}"]')?.getBoundingClientRect(); return b && [b.x + b.width / 2, b.y + b.height / 2]; })()`); if (!r) throw new Error("no key " + k); await tap(...r); };
 let failed = 0;
 const check = (name, ok, info = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || !info ? "" : "  (" + info + ")"}`); if (!ok) failed++; };
@@ -118,6 +120,19 @@ try {
   check("A swipe from the left edge goes back", await ev(`appOf(page)?.name === "Ha"`), await ev(`page`));
   check("A swipe isn't also a tap", (await inApp("app.test", `clicks`)) === 1);
   check("The app was kept loaded", await ready() && (await inApp("app.test", `moves`)) > 0);
+
+  // The same with a touchscreen that acts as a mouse
+  await mouse("mousePressed", 20, 330); await mouse("mouseReleased", 20, 330, 0); await sleep(200);
+  check("As a mouse: a tap at the edge reaches the app", (await inApp("app.test", `clicks`)) === 2);
+  await drag(1270, 400, 900, 400);
+  check("As a mouse: a swipe from the right edge goes on", await ev(`appOf(page)?.name === "Worker"`), await ev(`page`)); await until(ready);
+  await drag(10, 330, 40, 330); await sleep(200);
+  check("As a mouse: a short drag does nothing", await ev(`appOf(page)?.name === "Worker"`) && (await inApp("localhost", `clicks`)) === 0);
+  await drag(10, 330, 400, 330);
+  check("As a mouse: a swipe from the left edge goes back", await ev(`appOf(page)?.name === "Ha"`), await ev(`page`));
+  await drag(640, 795, 640, 400);
+  check("As a mouse: a swipe up goes home", await ev(`page === "home"`), await ev(`page`));
+  await ev(`goPage("app:" + cfg.apps[0].id, true); true`); await sleep(900);
 
   // Typing
   await tap(450, 625);

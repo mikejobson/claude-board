@@ -355,6 +355,8 @@
   .moremenu.open { display: flex; animation: sheetIn .25s cubic-bezier(.2,.9,.25,1); }
   .moremenu button { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 18px; border-radius: 14px; border: 0; background: transparent;
     color: var(--text); font: inherit; font-size: 19px; font-weight: 650; }
+  .moremenu.many button { height: 56px; }
+  .moremenu [data-sleep] { box-shadow: 0 -1px 0 var(--line); }
   .moremenu button.on { background: color-mix(in srgb, var(--clay) 18%, var(--panel)); }
   .moremenu svg { width: 26px; height: 26px; color: var(--clay); }
   .tab .caret { font-size: 12px; color: var(--muted); margin-left: -4px; }
@@ -436,6 +438,7 @@
   body.dim .night { opacity: .6; }
   body.dim .saver-in { opacity: .35; }
   body.dark .night { opacity: 1; transition: none; }
+  body.dark .saver-in { display: none; }   /* nothing to draw while the screen is off */
 
   /* ---------- Your own web apps, over the whole screen ---------- */
   .app { position: fixed; inset: 0; z-index: 40; background: var(--bg); visibility: hidden; transition: transform .5s cubic-bezier(.4,0,.2,1); }
@@ -909,6 +912,8 @@ let builtVersion = null;   // the version this page was loaded from; after an up
 function applyBoard(b) {
   if (b.app?.version) {
     if (builtVersion && builtVersion !== b.app.version) return setTimeout(() => location.reload(), 1500);
+    // The screen can be left off by a page that has gone (a reload or restart while asleep).
+    if (!builtVersion && b.screen?.on === false && !screenOff) setScreen(true);
     builtVersion = b.app.version;
   }
   data.app = b.app;
@@ -1010,7 +1015,7 @@ function currentAlerts() {
   return out.filter(a => !dismissed.has(a.key));
 }
 function updateAlerts() {
-  const list = currentAlerts(), a = list[0], box = $("alert");
+  const list = currentAlerts().filter(x => x.needs || !asleep), a = list[0], box = $("alert");
   if (!a) {
     if (alertKey) { alertKey = null; alertHtml = ""; box.className = "alert"; nightCheck(); }
     return;
@@ -1033,6 +1038,15 @@ function dismissAlert() {
 
 // ---------- night ----------
 let screenOff = false;
+let asleep = 0;   // when Sleep was tapped, until a touch or Claude needing you wakes the board
+function sleepNow() {
+  currentAlerts().forEach(a => dismissed.add(a.key));   // seen, so they don't keep the screen on
+  asleep = Date.now();
+  sessionStorage.setItem("asleep", "1");   // still asleep if the page reloads
+  updateAlerts();
+  if (!saverOn) startSaver();
+  nightCheck();
+}
 const minutes = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
 function nightTime() {   // within the night hours, whatever the night mode
   if (params.has("night")) return true;
@@ -1043,9 +1057,9 @@ const nightOn = () => (cfg.night_mode !== "off" || params.has("night")) && night
 function nightCheck() {
   const night = nightOn();
   document.body.classList.toggle("dim", night);
-  // Screen off: at night, while the screensaver is up and nothing needs you.
-  const off = night && cfg.night_mode === "sleep" && saverOn && !alertKey;
-  if (off !== screenOff) setScreen(!off);
+  // Screen off: after Sleep, or at night, while the screensaver is up and nothing needs you.
+  const off = (asleep || (night && cfg.night_mode === "sleep")) && saverOn && !alertKey;
+  if (!!off !== screenOff) setScreen(!off);
 }
 function setScreen(on) {
   screenOff = !on;
@@ -1386,6 +1400,7 @@ const ICONS = {
   news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg>',
   weather: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v1.5M3.5 8H2M4.8 4.8l1 1M12.2 4.8l-1 1"/><path d="M5.2 10.6A4 4 0 0 1 12.4 7"/><path d="M8 20h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 8 20z"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
 };
 const PAGE_MS = { home: 40000, sessions: 20000, usage: 20000, status: 20000, news: 25000, weather: 25000 };
@@ -1434,7 +1449,9 @@ function goPage(p, user, dir = 1) {   // dir: the side an app slides in from, 1 
 }
 function openMore() {
   $("moremenu").innerHTML = Object.entries(MORE).map(([p, name]) => `<button data-more="${p}" class="${p === page ? "on" : ""}">${ICONS[p]}${name}</button>`).join("")
-    + cfg.apps.map(a => `<button data-more="app:${a.id}">${APP_ICONS[a.icon] || APP_ICONS.globe}${esc(a.name)}</button>`).join("");
+    + cfg.apps.map(a => `<button data-more="app:${a.id}">${APP_ICONS[a.icon] || APP_ICONS.globe}${esc(a.name)}</button>`).join("")
+    + `<button data-sleep>${ICONS.sleep}Sleep</button>`;
+  $("moremenu").classList.toggle("many", cfg.apps.length > 4);
   $("moremenu").classList.add("open");
 }
 function closeMore() { $("moremenu").classList.remove("open"); }
@@ -1584,7 +1601,7 @@ const agentsActive = () => { const u = data.usage; return !!u && (u.active_sessi
 function checkSaver() {
   const night = nightOn(), mins = night ? 5 : cfg.screensaver_minutes;   // at night: soon, even with Claude Code busy
   if (!saverOn && !alertKey && (params.has("saver") || (mins && !params.has("hold") && (night || !agentsActive()) && Date.now() - lastTouch > mins * 60000))) startSaver();
-  else if (saverOn && agentsActive() && !night && !params.has("saver")) stopSaver();
+  else if (saverOn && agentsActive() && !night && !asleep && !params.has("saver")) stopSaver();
 }
 function startSaver() {
   saverOn = true;
@@ -1597,6 +1614,7 @@ function startSaver() {
 }
 function stopSaver() {
   saverOn = false; lastTouch = Date.now();
+  asleep = 0; sessionStorage.removeItem("asleep");
   clearInterval(saverMove);
   document.body.classList.remove("saving");
   if (isApp(page)) slideApps("home", page, 1);
@@ -1717,6 +1735,7 @@ document.addEventListener("pointerdown", e => {
   lastTouch = Date.now();
   // The touch that wakes the screen does nothing else. Its click may never come (what was
   // touched has gone), so the guard clears itself.
+  if (asleep && Date.now() - asleep < 800) return;   // the end of the tap on Sleep, not a new one
   if (saverOn) { waking = true; setTimeout(() => waking = false, 700); stopSaver(); return; }
   if (page && !e.target.closest(".tab, .moremenu, #ticker, #alert")) goPage(page, true);   // touching a page keeps it up for 2 minutes
   downX = e.clientX; downY = e.clientY; swiped = false;
@@ -1742,6 +1761,7 @@ document.addEventListener("click", e => {
   if ($("moremenu").classList.contains("open")) {
     const m = t.closest("[data-more]");
     closeMore();
+    if (t.closest("[data-sleep]")) return sleepNow();
     if (m) goPage(m.dataset.more, true);
     return;
   }
@@ -1794,6 +1814,7 @@ pollNews(); setInterval(pollNews, 300_000);
 pollWeather(); setInterval(pollWeather, 300_000);
 setInterval(buildTicker, 60_000);
 goPage(PAGES.includes(params.get("page")) ? params.get("page") : "home");
+if (sessionStorage.getItem("asleep")) sleepNow();
 setTimeout(function fresh() {   // a clean start now and then, but not under someone using an app
   if (isApp(page) && !saverOn) return setTimeout(fresh, 10 * 60_000);
   location.reload();
