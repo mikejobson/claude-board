@@ -66,6 +66,33 @@ class ServerTest(unittest.TestCase):
         status, _ = self.board.request("POST", "/api/settings", {"units": "imperial"})
         self.assertEqual(status, 403)
 
+    # ---- the screen
+    def test_a_screen_that_comes_back_is_turned_off_again(self):
+        import os, tempfile
+        from pathlib import Path
+        folder = Path(tempfile.mkdtemp())
+        state = folder / "state"
+        state.write_text("on")
+        (folder / "wlopm").write_text(f"""#!/bin/sh
+case "$1" in --on) echo on > "{state}";; --off) echo off > "{state}";; *) echo "HDMI-A-1 $(cat "{state}")";; esac
+""")
+        (folder / "wlopm").chmod(0o755)
+        before = dict(os.environ)
+        os.environ.update(PATH=f"{folder}:{before['PATH']}", WAYLAND_DISPLAY="wayland-0")
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(before)))
+        now = lambda: state.read_text().strip()
+        self.board.local_post("/api/screen", {"on": False})
+        self.assertEqual(now(), "off")
+        state.write_text("on")   # the monitor reconnected
+        for _ in range(40):
+            if now() == "off":
+                break
+            time.sleep(0.1)
+        self.assertEqual(now(), "off")
+        self.board.local_post("/api/screen", {"on": True})
+        time.sleep(1)
+        self.assertEqual(now(), "on")   # and it's left alone once it's meant to be on
+
     # ---- apps
     def test_apps(self):
         save = lambda apps: self.board.local_post("/api/settings", {"apps": apps})

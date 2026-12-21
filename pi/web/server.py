@@ -86,6 +86,8 @@ changed = threading.Condition()
 version = [1]                     # goes up whenever /api/board would answer differently
 pairing = {"code": None, "until": 0, "tries": 0}
 screen = {"on": True, "error": None}
+screen_lock = threading.Lock()
+screen_turn = [0]                 # goes up each time the screen is turned on or off
 update = {"latest": None, "checked_at": None, "error": None, "state": "idle", "message": None}
 update_now = threading.Event()   # set to check GitHub at once
 
@@ -809,18 +811,43 @@ def host_info():
     return _host["info"]
 
 
+def wlopm(*args):
+    return subprocess.run(["wlopm", *args], capture_output=True, text=True, timeout=5)
+
+
 def set_screen(on):
-    """Wake or sleep the display (DPMS) with wlopm, for the board's night mode."""
-    screen["on"] = bool(on)
-    tool = shutil.which("wlopm")
-    if not tool or not os.environ.get("WAYLAND_DISPLAY"):
-        screen["error"] = "wlopm or the desktop session isn't available"
-    else:
-        try:
-            r = subprocess.run([tool, "--on" if on else "--off", "*"], capture_output=True, text=True, timeout=5)
-            screen["error"] = r.stderr.strip()[:200] or None
-        except Exception as e:
-            screen["error"] = str(e)[:200]
+    """Wake or sleep the display (DPMS) with wlopm, for Sleep and the board's night mode."""
+    with screen_lock:
+        screen["on"] = bool(on)
+        screen_turn[0] += 1
+        if not shutil.which("wlopm") or not os.environ.get("WAYLAND_DISPLAY"):
+            screen["error"] = "wlopm or the desktop session isn't available"
+        else:
+            try:
+                screen["error"] = wlopm("--on" if on else "--off", "*").stderr.strip()[:200] or None
+                if not on:
+                    threading.Thread(target=keep_off, args=(screen_turn[0],), daemon=True).start()
+            except Exception as e:
+                screen["error"] = str(e)[:200]
+    bump()
+
+
+def keep_off(turn):
+    """Some monitors disconnect for a moment a few seconds after their signal stops, and the desktop turns
+    them on when they're back. Turn the screen off again when that happens, until someone wakes it."""
+    again, quick = 0, time.time() + 15
+    while again < 10:   # one that won't stay off shouldn't flash all night
+        time.sleep(0.2 if time.time() < quick else 2)
+        with screen_lock:
+            if screen_turn[0] != turn:
+                return
+            try:   # wlopm lists each output and its state: "HDMI-A-1 on"
+                if any(line.split()[-1:] == ["on"] for line in wlopm().stdout.splitlines()):
+                    wlopm("--off", "*")
+                    again, quick = again + 1, time.time() + 15
+            except Exception:
+                pass
+    screen["error"] = "The screen keeps turning itself back on"
     bump()
 
 

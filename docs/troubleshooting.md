@@ -53,6 +53,13 @@ Screen off uses `wlopm`. Check it's installed (`which wlopm`; to install it:
 `sudo apt install wlopm`). Some HDMI screens ignore the standby signal: then
 the board shows black instead, which uses little power on most panels.
 
+## The screen comes back on by itself
+
+Some monitors disconnect for a moment a few seconds after they're turned off, and
+the desktop then turns them on again. The board notices and turns the screen off
+again, so you may see it light up once. If a monitor keeps doing it, the board
+gives up after 10 tries and only shows black.
+
 ## The limit boxes say "No data yet"
 
 - The status line must be set up: `~/.claude/settings.json` should have a
