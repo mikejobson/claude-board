@@ -22,8 +22,9 @@ class Home:
         self.dir = Path(tempfile.mkdtemp(prefix="home-"))
         self.bin = self.dir / "stub-bin"
         self.bin.mkdir()
-        (self.bin / "launchctl").write_text("#!/bin/sh\nexit 0\n")
-        (self.bin / "launchctl").chmod(0o755)
+        for tool in ("launchctl", "systemctl"):  # stand-ins: leave this machine's real services alone
+            (self.bin / tool).write_text("#!/bin/sh\nexit 0\n")
+            (self.bin / tool).chmod(0o755)
         self.env = {**os.environ, "HOME": str(self.dir), "PATH": f"{self.bin}:{os.environ['PATH']}"}
 
     def run(self, args, stdin="", check=True):

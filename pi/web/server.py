@@ -1001,6 +1001,10 @@ class Server(ThreadingHTTPServer):
             self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
         super().server_bind()
 
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):  # a page that went away
+            super().handle_error(request, client_address)
+
 
 if __name__ == "__main__":
     MDATA.mkdir(parents=True, exist_ok=True)
