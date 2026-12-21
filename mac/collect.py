@@ -223,9 +223,13 @@ def main():
 
     if "--no-push" not in sys.argv:
         import board
-        ok, msg = board.push({"usage": out, "sessions": sessions_payload()})
+        import update
+        ok, msg = board.push({"usage": out, "sessions": sessions_payload(), "version": update.version(),
+                              "update_error": update.last_error()})
         if not ok:
             print(time.strftime("%Y-%m-%d %H:%M:%S"), "upload failed:", msg, flush=True)
+        elif board.last_reply.get("board_version"):
+            update.follow(board.last_reply["board_version"])  # same version as the board
 
 
 def sessions_payload():

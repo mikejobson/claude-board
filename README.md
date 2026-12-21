@@ -52,7 +52,8 @@ matches your local weather.
     rain, snow, ice, frost, heat).
   - **Settings:** weather location, units, the screensaver, night mode,
     alerts, which pages rotate, pairing computers, changing settings from
-    your phone, and a connection check that says what's wrong and how to fix it.
+    your phone, a connection check that says what's wrong and how to fix it,
+    and updates: tap to install a new version, and your computers follow.
 - **Ticker:** a rotating headline bar across the top.
 - **Screensaver:** after an hour (you choose) with no touches and no Claude
   Code running, a sleeping critter, a large clock and the weather, drifting
@@ -116,6 +117,7 @@ and type the code the board shows. Full steps are in [docs/setup.md](docs/setup.
 - [Setup](docs/setup.md): installing, pairing computers, Tailscale, settings
 - [How it works](docs/how-it-works.md): data sources, alerts, security, what leaves your network
 - [Troubleshooting](docs/troubleshooting.md)
+- [Releasing](docs/releasing.md): versions, updates, and how a release reaches boards and computers
 
 ## Privacy and security
 
@@ -138,6 +140,9 @@ and type the code the board shows. Full steps are in [docs/setup.md](docs/setup.
   (with your location's coordinates) and MeteoAlarm or the US National
   Weather Service for warnings, and OpenStreetMap when you search for a town
   or to look up your location's country once. See [How it works](docs/how-it-works.md).
+- Updates come only from this repository's GitHub releases, over HTTPS, checked against the
+  checksums published with them. A board installs one only when you tap Update on its screen;
+  computers then follow it, only ever to a newer version.
 - Costs are estimates at API list prices, not what a Claude plan charges.
 
 ## Licence

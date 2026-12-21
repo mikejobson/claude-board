@@ -1,0 +1,44 @@
+name: Release
+
+# Push a tag vX.Y.Z (matching VERSION) to publish a release. Boards offer it as an update,
+# and paired computers follow their board to it. See docs/releasing.md.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag matches VERSION
+        run: |
+          test "v$(cat VERSION)" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME but VERSION says $(cat VERSION)"; exit 1; }
+      - name: Tests
+        run: python -m unittest discover -s tests
+      - name: Build
+        run: |
+          V="$(cat VERSION)"
+          mkdir dist
+          git archive --format=tar.gz --prefix="claude-board-$V/" -o "dist/claude-board-$V.tar.gz" "$GITHUB_SHA"
+          (cd dist && sha256sum "claude-board-$V.tar.gz" > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Release notes from CHANGELOG.md
+        run: |
+          V="$(cat VERSION)"
+          awk -v v="## $V" '$0 == v {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no '## $V' section"; exit 1; }
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Claude Board $(cat VERSION)" --notes-file notes.md

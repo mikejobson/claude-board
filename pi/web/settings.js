@@ -24,7 +24,7 @@
   };
 
   window.BoardSettings = function (root, opts = {}) {
-    let state = null, results = [], searching = false, message = "", health = null, section = "loc", removing = null;
+    let state = null, results = [], searching = false, message = "", health = null, section = "loc", removing = null, app = null;
 
     async function api(path, body) {
       const headers = { "X-Board": "1" };
@@ -62,7 +62,9 @@
     async function checkHealth() {
       try { health = await api("api/health"); } catch (e) { health = { error: e.message }; }
       if (state && health.machines) state.machines = health.machines;
+      if (health.update) app = health.update;
       renderChecks();
+      renderUpdate();
       if (section === "computers") renderComputers();
     }
     async function search() {
@@ -151,9 +153,11 @@
       <section class="set-card set-check" data-for="check">
         <span class="set-label">Connection check</span>
         <div class="set-rows"></div>
-      </section>`;
+      </section>
+      <section class="set-card set-update" data-for="check"></section>`;
       renderComputers();
       renderChecks();
+      renderUpdate();
     }
 
     function addresses() {
@@ -185,6 +189,37 @@
             : `<div class="set-note">Pairing starts on the board's own screen: More, Settings, Computers.</div>`}`;
       box.innerHTML = `<span class="set-label">Computers sending to this board</span><div class="set-rows">${list}</div>`;
       if (pbox) pbox.innerHTML = pair;
+    }
+
+    function renderUpdate() {
+      const box = root.querySelector(".set-update"); if (!box) return;
+      const u = app;
+      if (!u) { box.innerHTML = `<span class="set-label">Claude Board version</span><div class="set-quiet">Checking…</div>`; return; }
+      const now = Date.now() / 1000, local = state?.local;
+      let status;
+      if (u.state === "installing") status = `<div class="set-upd busy"><b>${esc(u.message || "Installing…")}</b></div>`;
+      else if (u.available) status = `<div class="set-upd new"><b>Version ${esc(u.latest)} is available</b>
+          ${u.notes?.length ? `<ul>${u.notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+          ${local ? `<button class="set-btn primary" data-update="install">Update now</button>
+            <div class="set-note">Takes about a minute. If the new version doesn't start, the board goes back to this one by itself.</div>`
+            : `<div class="set-note">Updates start on the board's own screen: More, Settings, Check.</div>`}</div>`;
+      else status = `<div class="set-upd"><span>${u.error ? esc(u.error) : u.checked_at ? `Up to date. Checked ${ago(now - u.checked_at)}.` : "Not checked yet."}</span>
+          ${local ? `<button class="set-btn small" data-update="check">Check now</button>` : ""}</div>`;
+      const last = u.last && !u.available && u.state !== "installing"
+        ? `<div class="set-row ${u.last.ok ? "ok" : "warn"}"><i></i><div><b>${esc(u.last.message)}</b><span>${ago(now - u.last.at)}</span></div></div>` : "";
+      const failed = u.state === "failed" && u.message ? `<div class="set-row bad"><i></i><div><b>${esc(u.message)}</b></div></div>` : "";
+      const comps = (state?.machines || []).map(m => {
+        const same = m.version === u.version, older = m.version && !same;
+        const st = !m.version ? "warn" : same ? "ok" : m.update_error ? "bad" : "warn";
+        const text = !m.version ? "Version not reported yet (it reports after its next upload)."
+          : same ? `${esc(m.version)}` : m.update_error ? `${esc(m.version)}. ${esc(m.update_error)}`
+          : `${esc(m.version)}. It updates itself to ${esc(u.version)} after its next upload.`;
+        return `<div class="set-row ${st}"><i></i><div><b>${esc(m.name)}</b><span>${text}</span>${older && m.update_error ? `<small>Or on it, in the claude-board folder: <code>git pull && ./install.sh --update</code></small>` : ""}</div></div>`;
+      }).join("");
+      box.innerHTML = `<span class="set-label">Claude Board version</span>
+        <div class="set-ver"><b>${esc(u.version)}</b><span>on this board</span></div>
+        ${status}${failed}${last}
+        ${comps ? `<span class="set-label">Computers</span><div class="set-rows">${comps}</div>` : ""}`;
     }
 
     function renderChecks() {
@@ -278,6 +313,11 @@
         return save({ remote: on }, on ? "On. Open the address shown, and enter the PIN." : "Off.");
       }
       if (t.closest("[data-newpin]")) return save({ new_pin: true }, "New PIN made. The old one no longer works.");
+      if ((el = t.closest("[data-update]"))) {
+        const install = el.dataset.update === "install";
+        action(install ? "api/update/install" : "api/update/check", {}, install ? "Downloading the update…" : "Checking GitHub…");
+        return setTimeout(checkHealth, install ? 1500 : 4000);
+      }
       if ((el = t.closest("[data-pair]"))) return el.dataset.pair === "1" ? action("api/pair/start") : action("api/pair/stop");
       if ((el = t.closest("[data-remove]"))) {
         const id = el.dataset.remove;
@@ -291,8 +331,10 @@
     load().catch(e => { root.innerHTML = `<div class="set-card"><div class="set-quiet">${esc(e.message)}</div></div>`; if (e.status === 401) opts.onAuthFail?.(); });
     return {
       reload: load, checkHealth, closeOsk, renderChecks,
+      open(sec) { if (SECTIONS.some(([k]) => k === sec)) { section = sec; closeOsk(); render(); if (sec === "check" || sec === "computers") checkHealth(); } },
       setBoard(b) {   // the board passes its live state, so pairing and computers update at once
         if (!state) return;
+        if (b.app && JSON.stringify(b.app) !== JSON.stringify(app)) { app = b.app; renderUpdate(); }
         const pairing = b.pairing || null, ms = b.machines || state.machines;
         const changed = JSON.stringify([pairing, ms]) !== JSON.stringify([state.pairing, state.machines]);
         state.pairing = pairing; state.machines = ms;

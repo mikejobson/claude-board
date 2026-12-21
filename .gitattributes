@@ -1,0 +1,5 @@
+# Left out of release tarballs (git archive): CI, tests and screenshots aren't needed to run the board.
+.github export-ignore
+.gitattributes export-ignore
+tests export-ignore
+docs/screenshots export-ignore

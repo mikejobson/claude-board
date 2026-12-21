@@ -9,6 +9,8 @@
 #                                          so use this for your other computers. Any address
 #                                          works: .local name, IP address, Tailscale name.
 #   ./install.sh --uninstall               Remove Claude Board from this computer.
+#   ./install.sh --update                  Install this version's files over an existing setup
+#                                          (keeps the pairing). update.py runs this by itself.
 #
 #   --name "Studio"                        How this computer is named on the board
 #                                          (default: its computer name).
@@ -18,19 +20,20 @@
 # Claude Code. Safe to run again.
 set -euo pipefail
 
-usage() { sed -n '2,19p' "$0"; exit 1; }
-HOST="" PAIR="" NAME="" UNINSTALL=0
+usage() { sed -n '2,21p' "$0"; exit 1; }
+HOST="" PAIR="" NAME="" UNINSTALL=0 UPDATE=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --pair) PAIR="${2:-}"; [ -n "$PAIR" ] || usage; shift 2 ;;
         --name) NAME="${2:-}"; shift 2 ;;
         --uninstall) UNINSTALL=1; shift ;;
+        --update) UPDATE=1; shift ;;
         -h|--help) usage ;;
         -*) echo "Unknown option: $1" >&2; usage ;;
         *) HOST="$1"; shift ;;
     esac
 done
-[ -n "$HOST$PAIR" ] || [ "$UNINSTALL" = 1 ] || usage
+[ -n "$HOST$PAIR" ] || [ "$UNINSTALL" = 1 ] || [ "$UPDATE" = 1 ] || usage
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BOARD="$HOME/.claude-board"
@@ -102,13 +105,22 @@ fi
 
 mkdir -p "$BOARD"
 chmod 700 "$BOARD"
-cp "$HERE/collect.py" "$HERE/statusline.py" "$HERE/board.py" "$HERE/hook.py" "$BOARD/"
+if [ "$UPDATE" = 1 ] && [ ! -f "$BOARD/config.json" ]; then
+    echo "Claude Board isn't set up on this computer yet. Run ./install.sh --pair ADDRESS." >&2; exit 1
+fi
+# Each file is copied then renamed into place, so a hook starting meanwhile never reads half a file.
+for f in "$HERE/collect.py" "$HERE/statusline.py" "$HERE/board.py" "$HERE/hook.py" "$HERE/update.py" \
+         "$HERE/../shared/release.py" "$HERE/../VERSION"; do
+    cp "$f" "$BOARD/.$(basename "$f").new" && mv -f "$BOARD/.$(basename "$f").new" "$BOARD/$(basename "$f")"
+done
 chmod +x "$BOARD"/*.py
+echo "Claude Board $(cat "$BOARD/VERSION") on this computer"
 rm -f "$BOARD/push_key" "$BOARD/push_key.pub"   # the old ssh upload key, no longer used
 [ -n "$NAME" ] || NAME="$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import board; print(board.computer_name())' "$BOARD")"
 
 if [ "$OS" = Darwin ]; then
     mkdir -p "$(dirname "$PLIST")"
+    [ -f "$PLIST" ] && cp "$PLIST" "$PLIST.prev"
     cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -124,8 +136,11 @@ if [ "$OS" = Darwin ]; then
 </dict>
 </plist>
 EOF
-    launchctl bootout "gui/$(id -u)/local.claude-board" 2>/dev/null || true
-    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    if [ "$UPDATE" = 0 ] || ! cmp -s "$PLIST" "$PLIST.prev"; then  # an update leaves a running collector be
+        launchctl bootout "gui/$(id -u)/local.claude-board" 2>/dev/null || true
+        launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    fi
+    rm -f "$PLIST.prev"
     echo "Collector scheduled every 2 minutes (LaunchAgent local.claude-board)"
 elif systemctl --user show-environment >/dev/null 2>&1; then
     mkdir -p "$UNIT_DIR"
@@ -160,6 +175,11 @@ fi
 
 claude_settings add
 
+if [ "$UPDATE" = 1 ]; then
+    echo "Updated. Claude Code sessions pick up any changes to the hooks when they restart."
+    exit 0
+fi
+
 if [ -n "$HOST" ]; then
     echo
     echo "Installing on $HOST over ssh (it may ask for the Pi's password)..."
@@ -169,7 +189,7 @@ if [ -n "$HOST" ]; then
     # Send the pi/ folder and run its installer in one ssh session. That also pairs this
     # computer: a line of its output carries the key, which goes into config.json, not onto the screen.
     # shellcheck disable=SC2086
-    COPYFILE_DISABLE=1 tar $TARFLAGS -C "$HERE/.." -czf - pi \
+    COPYFILE_DISABLE=1 tar $TARFLAGS -C "$HERE/.." -czf - pi shared VERSION \
         | ssh "$HOST" "set -e; d=\$(mktemp -d); tar -xzf - -C \"\$d\"; bash \"\$d/pi/install.sh\" --start --computer $(printf %q "$NAME") --computer-id '$ID' --platform $OS; rm -rf \"\$d\"" \
         | tee "$OUT" | { grep -v '^CLAUDE_BOARD_PAIRED ' || true; }
     PAIRED="$(grep '^CLAUDE_BOARD_PAIRED ' "$OUT" | cut -d' ' -f2- || true)"

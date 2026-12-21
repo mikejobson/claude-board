@@ -4,8 +4,9 @@ KIOSK_URL="${KIOSK_URL:-http://127.0.0.1:8080/}"   # override to test a page, e.
 SERVER_URL="http://127.0.0.1:8080/"
 pgrep -f "claude-board-server\.sh" >/dev/null || \
     setsid nohup "$HOME/.local/bin/claude-board-server.sh" >/tmp/claude-board.log 2>&1 </dev/null &
-for i in $(seq 60); do curl -sf -o /dev/null "$SERVER_URL" && break; sleep 1; done
+for _ in $(seq 60); do curl -sf -o /dev/null "$SERVER_URL" && break; sleep 1; done
 while true; do
+    # shellcheck disable=SC2086  # KIOSK_FLAGS is meant to split into several options
     chromium \
         --kiosk --noerrdialogs --disable-infobars --no-first-run \
         --ozone-platform=wayland --enable-wayland-ime \

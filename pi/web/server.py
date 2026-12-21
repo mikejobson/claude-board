@@ -14,6 +14,7 @@ Serves the board on port 8080, plus:
   /api/pair      a computer pairs with the code shown on the board (Settings, Computers).
   /api/push      a paired computer sends its usage and sessions, signed with its key.
   /api/screen    the board turns the screen on and off (night mode).
+  /api/update    check for a new release, or install it (Settings, Check).
 
 It listens on the network so that paired computers can send their data. Requests
 from other devices can reach nothing but /api/pair (which needs the code the
@@ -32,6 +33,8 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -42,6 +45,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+try:
+    import release  # installed next to this file
+except ImportError:  # running from the repository
+    sys.path.insert(0, str(ROOT.parent.parent / "shared"))
+    import release
 PORT = int(os.environ.get("PORT", 8080))
 BIND = os.environ.get("BIND", "::")        # IPv6 and IPv4; set BIND=0.0.0.0 where IPv6 is off
 REFRESH = 30 * 60
@@ -50,6 +58,9 @@ news = {"releases": [], "news": [], "fetched_at": None, "errors": []}
 CONFIG = ROOT / "config.json"
 MACHINES = ROOT / "machines.json"          # paired computers and their keys; never served
 MDATA = ROOT / "data" / "machines"         # the latest upload from each computer
+UPDATES = ROOT / ".update"                 # downloads, and the outcome of the last update
+APP_VERSION = release.local_version(ROOT) or release.local_version(ROOT.parent.parent) or "0.0.0"
+UPDATE_EVERY = 12 * 3600
 DEFAULT_LOCATION = {"name": "London", "lat": 51.5074, "lon": -0.1278}  # override in config.json
 DEFAULTS = {"location": DEFAULT_LOCATION, "units": "metric", "screensaver_minutes": 60,
             "rotate": ["home", "sessions", "usage", "status", "news", "weather"], "remote": False,
@@ -71,6 +82,8 @@ changed = threading.Condition()
 version = [1]                     # goes up whenever /api/board would answer differently
 pairing = {"code": None, "until": 0, "tries": 0}
 screen = {"on": True, "error": None}
+update = {"latest": None, "checked_at": None, "error": None, "state": "idle", "message": None}
+update_now = threading.Event()   # set to check GitHub at once
 
 
 def bump():
@@ -169,6 +182,61 @@ def refresh_loop():
         news["fetched_at"] = time.time()
         news["errors"] = errors
         time.sleep(REFRESH if not errors else 120)
+
+
+# ---------------------------------------------------------------- updates
+
+def update_loop():
+    """Look for a newer Claude Board release on GitHub a minute after starting, then twice a day."""
+    update_now.wait(60)
+    while True:
+        update_now.clear()
+        try:
+            update["latest"] = release.latest()
+            update["error"] = None
+        except Exception as e:
+            update["error"] = f"Couldn't check for updates: {e}"
+        update["checked_at"] = time.time()
+        bump()
+        update_now.wait(UPDATE_EVERY if not update["error"] else 3600)
+
+
+def update_state():
+    """What the board shows about versions: this one, the newest, and how the last update went."""
+    latest = update["latest"] or {}
+    last = read_json(UPDATES / "result.json")
+    if last and time.time() - last.get("at", 0) > 7 * 86400:
+        last = None
+    return {"version": APP_VERSION, "latest": latest.get("version"), "notes": latest.get("notes", []),
+            "published": latest.get("published"), "url": latest.get("url"),
+            "available": release.newer(latest.get("version"), APP_VERSION),
+            "checked_at": update["checked_at"], "error": update["error"], "state": update["state"],
+            "message": update["message"], "last": last}
+
+
+def install_update():
+    """Download the newest release, check it, and hand over to its updater (which restarts the board)."""
+    target = update["latest"] or {}
+    if not release.newer(target.get("version"), APP_VERSION) or update["state"] == "installing":
+        return
+    update.update(state="installing", message=f"Downloading {target['version']}…")
+    bump()
+    try:
+        UPDATES.mkdir(exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix="release-", dir=UPDATES))
+        tarball = release.download(target, work)
+        folder = release.extract(tarball, work)
+        tarball.unlink()
+        helper = folder / "pi" / "bin" / "claude-board-update.sh"
+        if not helper.exists():
+            raise release.ReleaseError("the release has no updater")
+        log = open(UPDATES / "update.log", "a")
+        subprocess.Popen(["/bin/bash", str(helper), str(folder), target["version"]], stdin=subprocess.DEVNULL,
+                         stdout=log, stderr=log, start_new_session=True, close_fds=True)
+        update["message"] = f"Installing {target['version']}. The board restarts in a moment."
+    except Exception as e:
+        update.update(state="failed", message=f"Update failed: {e}")
+    bump()
 
 
 # ---------------------------------------------------------------- settings
@@ -483,7 +551,8 @@ def public_machines():
         snap = read_json(MDATA / f"{mid}.json", {}) or {}
         out.append({"id": mid, "name": m.get("name"), "platform": m.get("platform"), "paired_at": m.get("paired_at"),
                     "seen_at": snap.get("seen_at"), "usage_at": snap.get("usage_at"),
-                    "hooks_at": snap.get("hooks_at"), "via": snap.get("via")})
+                    "hooks_at": snap.get("hooks_at"), "via": snap.get("via"), "version": snap.get("version"),
+                    "update_error": snap.get("update_error")})
     return sorted(out, key=lambda m: m["paired_at"] or 0)
 
 
@@ -564,6 +633,10 @@ def store_push(mid, payload, via):
             if payload.get("from_hook"):
                 snap["hooks_at"] = now
         snap["seen_at"], snap["via"] = now, str(via)[:80]
+        if release.parse(payload.get("version")):
+            snap["version"] = str(payload["version"])
+        if "update_error" in payload:
+            snap["update_error"] = str(payload["update_error"] or "")[:200] or None
         MDATA.mkdir(parents=True, exist_ok=True)
         write_json(path, snap)
     bump()
@@ -634,7 +707,7 @@ def board_state():
         if legacy:
             snaps.append(legacy)
     return {"version": version[0], "now": time.time(), "usage": merge_usage(snaps), "sessions": sessions,
-            "machines": public_machines(), "pairing": pairing_state(), "screen": screen}
+            "machines": public_machines(), "pairing": pairing_state(), "screen": screen, "app": update_state()}
 
 
 def health():
@@ -653,6 +726,7 @@ def health():
         "news_at": news["fetched_at"], "news_errors": news["errors"],
         "host": host_info(),
         "user": os.environ.get("USER") or "pi",
+        "version": APP_VERSION, "update": update_state(),
     }
 
 
@@ -838,6 +912,12 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/screen":
             set_screen(body.get("on", True))
             return self.send_json({"screen": screen})
+        if path == "/api/update/check":
+            update_now.set()
+            return self.send_json({"update": update_state()})
+        if path == "/api/update/install":
+            threading.Thread(target=install_update, daemon=True).start()
+            return self.send_json({"update": update_state()})
         self.send_error(404)
 
     def save_settings(self, body):
@@ -906,7 +986,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, AssertionError):
             return self.send_json({"error": "bad JSON"}, 400)
         store_push(mid, payload, self.headers.get("Host", ""))
-        self.send_json({"ok": True, "name": m.get("name")})
+        self.send_json({"ok": True, "name": m.get("name"), "board_version": APP_VERSION})
 
     def log_message(self, *args):
         pass
@@ -926,4 +1006,5 @@ if __name__ == "__main__":
     MDATA.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=refresh_loop, daemon=True).start()
     threading.Thread(target=weather_loop, daemon=True).start()
+    threading.Thread(target=update_loop, daemon=True).start()
     Server((BIND, PORT), partial(Handler, directory=str(ROOT))).serve_forever()

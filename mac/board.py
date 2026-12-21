@@ -30,6 +30,7 @@ CONFIG = BOARD / "config.json"
 LAST_OK = BOARD / "last_url"
 DOWN = BOARD / "board_unreachable"   # while fresh, quick (hook) uploads don't try; the collector still does
 PORT = 8080
+last_reply = {}                      # the board's answer to the last upload (push)
 
 
 def config():
@@ -119,6 +120,8 @@ def push(payload, timeout=8):
             errors.append(f"{url}: {getattr(e, 'reason', e)}")
             continue
         if status == 200:
+            last_reply.clear()
+            last_reply.update(reply if isinstance(reply, dict) else {})
             try:
                 LAST_OK.write_text(url)
                 DOWN.unlink(missing_ok=True)

@@ -155,11 +155,18 @@ Page timing and the like are at the top of the script in `pi/web/index.html`
 
 ## Updating
 
-Pull the repo and run the installer again. It keeps your settings, pairing and data.
+When a new version is out, the board says so in the ticker and in **More → Settings → Check**.
+Tap **Update now** on the board's screen. It takes about a minute, and if the new version
+doesn't start, the board goes back to the one it had. Your settings, paired computers and data
+are kept. Your computers then update themselves to the same version after their next upload;
+**Check** shows which version each one is on. See [Releasing](releasing.md#how-updates-work)
+for the details.
+
+To update by hand instead, pull the repo and run the installer again:
 
 ```bash
 git pull && ./install.sh pi@your-pi.local     # the Pi and this computer
-git pull && ./install.sh --pair your-pi.local  # another computer (needs a new code)
+git pull && ./install.sh --update             # another computer, already paired
 ```
 
 Installs from before pairing existed uploaded over SSH. Running the new

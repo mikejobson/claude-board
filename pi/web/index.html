@@ -892,7 +892,13 @@ async function pollBoard() {
   } catch (e) { console.warn("board poll failed", e); await new Promise(res => setTimeout(res, 5000)); }
   setTimeout(pollBoard, 100);
 }
+let builtVersion = null;   // the version this page was loaded from; after an update, reload to get the new page
 function applyBoard(b) {
+  if (b.app?.version) {
+    if (builtVersion && builtVersion !== b.app.version) return setTimeout(() => location.reload(), 1500);
+    builtVersion = b.app.version;
+  }
+  data.app = b.app;
   data.sessions = b.sessions || []; data.machines = b.machines || [];
   if (b.usage) data.usage = b.usage;
   renderUsage(); renderLimits(); renderSessions(); updateAlerts(); updateMood(); buildTicker();
@@ -1332,6 +1338,10 @@ function buildTicker() {
     const dl = data.weather.daily || {};
     t.push({ tag: "Weather", c: "--maint", go: "weather", h: `<b>${wxLine()}</b>${dl.temperature_2m_max != null ? ` · high ${deg(dl.temperature_2m_max)}, low ${deg(dl.temperature_2m_min)}` : ""}` });
   }
+  const app = data.app;
+  if (app?.available) t.push({ tag: "Update", c: "--clay", go: "settings", open: "check",
+    h: `<b>Claude Board ${esc(app.latest)}</b> is available · More, Settings, Check` });
+  else if (app?.state === "installing") t.unshift({ tag: "Update", c: "--clay", h: `<b>Updating Claude Board</b> · ${esc(app.message || "")}` });
   const r = data.news?.releases?.[0];
   if (r) t.push({ tag: "Claude Code", c: "--clay", rel: 0, h: `<b>v${esc(r.version)}</b> ${r.date ? ago(r.date) : ""} · ${esc(r.notes[0] || "")}` });
   (data.news?.news || []).slice(0, 3).forEach((x, n) => t.push({ tag: "News", c: "--news", news: n, h: esc(x.title) }));
@@ -1548,6 +1558,7 @@ function actOn(it) {
   if (it.inc) return showIncident(it.inc);
   if (it.rel != null) return showRelease(it.rel);
   if (it.news != null) return showNews(it.news);
+  if (it.open) settingsUI?.open(it.open);
   if (it.go) return goPage(it.go, true);
 }
 

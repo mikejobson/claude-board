@@ -35,7 +35,9 @@ done
 
 echo "Installing the board into $APP"
 mkdir -p "$APP/data/machines" "$BIN"
-cp "$HERE"/web/*.html "$HERE"/web/*.js "$HERE"/web/*.css "$HERE/web/server.py" "$APP/"
+cp "$HERE"/web/*.html "$HERE"/web/*.js "$HERE"/web/*.css "$HERE/web/server.py" "$HERE/../shared/release.py" "$APP/"
+cp "$HERE/../VERSION" "$APP/VERSION"
+echo "Version $(cat "$APP/VERSION")"
 [ -f "$APP/config.json" ] || cp "$HERE/config.example.json" "$APP/config.json"
 
 echo "Installing kiosk scripts into $BIN"

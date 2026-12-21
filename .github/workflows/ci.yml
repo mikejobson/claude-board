@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS, its own Python 3.9
+            os: macos-latest
+            python: /usr/bin/python3        # what the collector and hooks run on, on a Mac
+          - name: Linux, Python 3.13
+            os: ubuntu-latest
+            python: python3                 # as on Raspberry Pi OS (Trixie)
+            setup: "3.13"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        if: matrix.setup
+        with:
+          python-version: ${{ matrix.setup }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Python version
+        run: ${{ matrix.python }} --version
+      - name: Unit, install and browser tests
+        run: ${{ matrix.python }} -m unittest discover -s tests -v
+
+  checks:
+    name: Shell scripts and private details
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning install.sh mac/install.sh pi/install.sh pi/bin/*.sh
+      - name: No private details
+        run: python3 tests/check_private.py
+      - name: VERSION is a version
+        run: grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION

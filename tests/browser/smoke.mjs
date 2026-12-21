@@ -1,0 +1,64 @@
+// Load the board in headless Chrome at the Pi's 1280x800 and check each page works, with
+// no script errors. tests/test_browser.py starts a board with sample data and runs this.
+//
+//   node tests/browser/smoke.mjs http://127.0.0.1:PORT/ [screenshot folder]
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [, , base, shots] = process.argv;
+const CHROME = process.env.CHROME || [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
+if (!CHROME) { console.log("SKIP no Chrome found"); process.exit(0); }
+
+const port = 9400 + Math.floor(Math.random() * 400);
+const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--no-proxy-server", "--hide-scrollbars", `--remote-debugging-port=${port}`,
+  "--window-size=1280,800", "--user-data-dir=" + mkdtempSync(join(tmpdir(), "chrome-")), "about:blank"], { stdio: "ignore" });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let tabs;
+for (let i = 0; i < 80 && !tabs; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { await sleep(250); } }
+const ws = new WebSocket(tabs.find(t => t.type === "page").webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map(); const errors = [];
+ws.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); }
+};
+const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async x => (await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true })).result?.value;
+await send("Runtime.enable");
+await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+
+let failed = 0;
+const check = (name, ok, info = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || !info ? "" : "  (" + info + ")"}`); if (!ok) failed++; };
+const shot = async name => { if (!shots) return; const { data } = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(shots, name + ".png"), Buffer.from(data, "base64")); };
+const go = async (q, wait = 3000) => { await send("Page.navigate", { url: base + "?" + q }); await sleep(wait); };
+
+await go("page=home&hold=1", 4000);
+check("Five tabs", (await ev(`document.querySelectorAll(".tab").length`)) === 5);
+check("Board data arrives", (await ev(`data.sessions.length`)) === 2);
+check("Plan limits shown", (await ev(`document.querySelector("#lim-five_hour .v").textContent`))?.startsWith("62%"));
+check("Needs-you alert shows", await ev(`document.getElementById("alert").classList.contains("show")`));
+check("Critter in alert mood", (await ev(`document.getElementById("scene").dataset.mood`)) === "alert");
+await shot("home");
+for (const p of ["sessions", "usage", "status", "news", "weather"]) {
+  await go(`page=${p}&hold=1`);
+  check(`${p[0].toUpperCase() + p.slice(1)} page opens`, (await ev(`page`)) === p);
+  await shot(p);
+}
+check("Session cards", (await ev(`document.querySelectorAll("#ss-grid .sc").length`)) === 2);
+await go("page=settings&hold=1");
+await ev(`settingsUI.open("check"); true`); await sleep(1500);
+const ver = await ev(`document.querySelector(".set-ver b")?.textContent`);
+check("Version shown in Settings", ver === process.env.BOARD_VERSION, ver);
+await shot("settings-check");
+await go("page=home&hold=1");
+await ev(`dismissed.add(alertKey); updateAlerts(); startSaver(); true`); await sleep(800);
+check("Screensaver (an alert keeps it away until dismissed)", await ev(`saverOn`));
+await shot("screensaver");
+check("No script errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+chrome.kill();
+process.exit(failed ? 1 : 0);

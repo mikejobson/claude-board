@@ -15,6 +15,9 @@
 | `mac/hook.py` | Each computer, run by Claude Code's hooks | Keeps track of each session's state and sends changes to the board straight away |
 | `mac/collect.py` | Each computer, every 15 s while you use Claude Code, and every 2 minutes | Totals Claude Code usage from its logs and sends it, with the sessions, to the board |
 | `mac/board.py` | Each computer | Pairing, and signed uploads to whichever of the board's addresses answers |
+| `mac/update.py` | Each computer, after an upload | Follows the board to a newer version, from GitHub |
+| `shared/release.py` | Pi and each computer | Finds, downloads, checks and unpacks a release |
+| `pi/bin/claude-board-update.sh` | Pi, when you tap Update | Installs a release, and goes back to the previous version if it doesn't start |
 
 (The `mac/` folder works on Linux too.)
 
@@ -251,7 +254,8 @@ animations, use `steps()` timing and keep them off hidden pages.
 | From | To | What is sent |
 |---|---|---|
 | Pi | status.claude.com | Nothing beyond a normal web request |
-| Pi | api.github.com | Nothing beyond a normal web request |
+| Pi | api.github.com, github.com | Nothing beyond a normal web request: Claude Code releases, and this project's releases (twice a day, and when you tap Update) |
+| Computers | api.github.com, github.com | Nothing beyond a normal web request, and only when their board runs a newer version |
 | Pi | www.anthropic.com | Nothing beyond a normal web request |
 | Pi | api.open-meteo.com | Your location's latitude and longitude |
 | Pi | geocoding-api.open-meteo.com | The town you search for, when you search |
@@ -260,3 +264,8 @@ animations, use `steps()` timing and keep them off hidden pages.
 | Pi | api.weather.gov | Your location's latitude and longitude (US only) |
 
 Your Claude Code usage and sessions only travel from your computers to your Pi.
+
+## Updates
+
+See [Releasing](releasing.md#how-updates-work) for how the board and computers update, and
+what they trust.

@@ -1,0 +1,148 @@
+"""The computer side: hooks, the collector, and install -> upload -> update -> uninstall,
+each in a throwaway home folder. launchctl is replaced by a stand-in, so a Mac running
+these tests is left alone."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from support import REPO, Board
+
+MAC = REPO / "mac"
+
+
+class Home:
+    def __init__(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="home-"))
+        self.bin = self.dir / "stub-bin"
+        self.bin.mkdir()
+        (self.bin / "launchctl").write_text("#!/bin/sh\nexit 0\n")
+        (self.bin / "launchctl").chmod(0o755)
+        self.env = {**os.environ, "HOME": str(self.dir), "PATH": f"{self.bin}:{os.environ['PATH']}"}
+
+    def run(self, args, stdin="", check=True):
+        r = subprocess.run(args, input=stdin, capture_output=True, text=True, env=self.env, timeout=120)
+        if check and r.returncode:
+            raise AssertionError(f"{args} failed:\n{r.stdout}\n{r.stderr}")
+        return r
+
+    def hook(self, event, **fields):
+        r = self.run([sys.executable, str(MAC / "hook.py")],
+                     json.dumps({"session_id": "s-1", "hook_event_name": event, "cwd": "/work/website", **fields}))
+        self.assertEmpty = r.stdout
+        return r
+
+    def session(self):
+        p = self.dir / ".claude-board" / "sessions" / "s-1.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class ComputerTest(unittest.TestCase):
+    def setUp(self):
+        self.home = Home()
+
+    def tearDown(self):
+        self.home.close()
+
+    def test_hook_tracks_a_session_and_prints_nothing(self):
+        h = self.home
+        steps = [("UserPromptSubmit", {}, "working"),
+                 ("PreToolUse", {"tool_name": "Edit", "tool_input": {"file_path": "/work/website/index.html"}}, "working"),
+                 ("PermissionRequest", {"tool_name": "Bash", "tool_input": {"command": "secret", "description": "Run tests"}}, "needs_you"),
+                 ("PostToolUse", {"tool_name": "Bash"}, "working"),
+                 ("Stop", {"last_assistant_message": "private reply"}, "done")]
+        for event, fields, state in steps:
+            r = h.hook(event, **fields)
+            self.assertEqual(r.stdout, "", event)
+            self.assertEqual(h.session()["state"], state, event)
+        s = h.session()
+        self.assertEqual(s["project"], "website")
+        self.assertNotIn("secret", json.dumps(s))
+        self.assertNotIn("private reply", json.dumps(s))
+        h.hook("SessionEnd")
+        self.assertIsNone(h.session())
+
+    def test_collector_totals_logs(self):
+        h = self.home
+        logs = h.dir / ".claude" / "projects" / "-work-website"
+        logs.mkdir(parents=True)
+        now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 60))
+        rows = [{"type": "assistant", "timestamp": now, "sessionId": "s-1", "cwd": "/work/website", "requestId": f"r{i}",
+                 "message": {"id": f"m{i}", "model": "claude-opus-5-5",
+                             "usage": {"input_tokens": 100, "output_tokens": 50, "cache_read_input_tokens": 0,
+                                       "cache_creation_input_tokens": 0}}} for i in range(3)]
+        (logs / "s-1.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (h.dir / ".claude-board").mkdir()
+        h.run([sys.executable, str(MAC / "collect.py"), "--no-push"])
+        out = json.loads((h.dir / ".claude-board" / "usage.json").read_text())
+        self.assertEqual(out["today"]["total"], 450)
+        self.assertEqual(out["today"]["messages"], 3)
+
+    def test_install_upload_update_uninstall(self):
+        h, board = self.home, Board()
+        self.addCleanup(board.close)
+        # Install and pair with the code the board shows.
+        _, start = board.local_post("/api/pair/start")
+        r = h.run(["bash", str(MAC / "install.sh"), "--pair", f"127.0.0.1:{board.port}", "--name", "CI"],
+                  stdin=start["pairing"]["code"] + "\n")
+        self.assertIn("Uploaded.", r.stdout)
+        cb = h.dir / ".claude-board"
+        version = (REPO / "VERSION").read_text().strip()
+        self.assertEqual((cb / "VERSION").read_text().strip(), version)
+        self.assertEqual(oct((cb / "config.json").stat().st_mode & 0o777), "0o600")
+        settings = json.loads((h.dir / ".claude" / "settings.json").read_text())
+        self.assertIn("statusline.py", settings["statusLine"]["command"])
+        self.assertEqual(len(settings["hooks"]), 8)
+        _, b = board.request("GET", "/api/board?v=0")
+        self.assertEqual([(m["name"], m["version"]) for m in b["machines"]], [("CI", version)])
+
+        # A newer release appears: the computer follows the board to it.
+        newer = "99.0.0"
+        stage = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, stage, True)
+        root = stage / f"claude-board-{newer}"
+        for part in ("mac", "pi", "shared"):
+            shutil.copytree(REPO / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
+        (root / "VERSION").write_text(newer + "\n")
+        tarball = stage / f"claude-board-{newer}.tar.gz"
+        with tarfile.open(tarball, "w:gz") as tar:
+            tar.add(root, arcname=root.name)
+        script = f"""
+import sys, shutil
+sys.path.insert(0, {str(cb)!r})
+import release, update
+release.release = lambda v: {{"version": v, "tarball": "x", "sums": "y"}}
+release.download = lambda info, folder: shutil.copy({str(tarball)!r}, folder) and __import__("pathlib").Path(folder) / {tarball.name!r}
+print(update.follow({newer!r}))
+"""
+        r = h.run([sys.executable, "-c", script])
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "None", r.stdout + r.stderr)
+        self.assertEqual((cb / "VERSION").read_text().strip(), newer)
+        self.assertTrue((cb / "config.json").exists())  # still paired
+        settings = json.loads((h.dir / ".claude" / "settings.json").read_text())
+        self.assertEqual(len(settings["hooks"]), 8)  # not doubled
+
+        # The board running an older version never moves a computer back.
+        r = h.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(cb)!r}); import update; print(update.follow('0.0.1'))"])
+        self.assertEqual(r.stdout.strip(), "None")
+        self.assertEqual((cb / "VERSION").read_text().strip(), newer)
+
+        # Uninstall takes it all out.
+        h.run(["bash", str(MAC / "install.sh"), "--uninstall"])
+        self.assertFalse(cb.exists())
+        settings = json.loads((h.dir / ".claude" / "settings.json").read_text())
+        self.assertNotIn("hooks", settings)
+        self.assertNotIn("statusLine", settings)
+
+
+if __name__ == "__main__":
+    unittest.main()
