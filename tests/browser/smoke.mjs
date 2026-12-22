@@ -86,8 +86,8 @@ await sleepTap(); await sleep(1000);
 await click(640, 400);
 check("A tap wakes it, on Home", await until(`!screenOff && !saverOn && page === "home"`) && (await until(`!document.body.classList.contains("dark")`)) && (await screenOn()) === true);
 await sleepTap();
-await ev(`data.sessions = [{ id: "n", machine_id: "m", project: "p", state: "needs_you", kind: "question", since: Date.now() / 1000 - 60 }]; updateAlerts(); true`);
-check("Claude needing you wakes it", await ev(`!screenOff && !saverOn && document.getElementById("alert").classList.contains("show")`));
+await ev(`data.sessions = [{ id: "n", machine_id: "m", project: "p", state: "needs_you", kind: "question", since: Date.now() / 1000 - 60 }]; updateAlerts(); window.woke = !screenOff && !saverOn && document.getElementById("alert").classList.contains("show"); true`);
+check("Claude needing you wakes it", await ev(`window.woke`));   // looked at straight away: the board's next update replaces the sessions
 await ev(`dismissed.add(alertKey); updateAlerts(); data.sessions = []; sleepNow(); true`); await sleep(300);
 await send("Page.reload"); await sleep(1200);
 check("It's still asleep after a reload, unless Claude needs you", await ev(`!!asleep || !!alertKey`));

@@ -49,8 +49,20 @@
   let eatClick = false;
   addEventListener("mousedown", e => { if (e.button === 0) down(e); }, true);
   addEventListener("mousemove", e => { if (e.buttons & 1) move(e, e); else from = null; }, true);
-  addEventListener("mouseup", e => { if (up(e, e)) { eatClick = true; setTimeout(() => eatClick = false, 50); } }, true);
+  addEventListener("mouseup", e => { move(e, e); if (up(e, e)) { eatClick = true; setTimeout(() => eatClick = false, 50); } }, true);
   addEventListener("click", e => { if (eatClick) { eatClick = false; keep(e); } }, true);
+  // The app's scrollbar is at the edge too. It keeps the moves of a mouse, so mouseup looks at how far it
+  // went. It can keep all of a finger's touch, but a finger scrolls by dragging and needs no scrollbar.
+  let noBars = null;
+  function finger(on) {
+    if (on === !!noBars) return;
+    noBars?.remove(); noBars = null;
+    if (!on) return;
+    noBars = document.createElement("style");
+    noBars.textContent = "* { scrollbar-width: none !important; }";
+    document.documentElement.append(noBars);
+  }
+  addEventListener("pointerdown", e => finger(e.pointerType === "touch"), true);
   for (const what of ["selectstart", "dragstart"]) addEventListener(what, e => { if (from) e.preventDefault(); }, true);
 
   // ---------- typing ----------
@@ -71,8 +83,8 @@
 
   addEventListener("message", e => {
     if (e.source !== top || e.origin !== board) return;
-    const { board: what, key } = e.data || {};
-    if (what === "ping") return tell("hello");
+    const { board: what, key, touch } = e.data || {};
+    if (what === "ping") { finger(!!touch); return tell("hello"); }
     if (what !== "key" || !field?.isConnected) return;
     e.stopImmediatePropagation();
     if (active() !== field) field.focus();

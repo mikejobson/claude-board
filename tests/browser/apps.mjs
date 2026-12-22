@@ -24,8 +24,8 @@ function find() {
 const CHROME = find();
 if (!CHROME) { console.log("SKIP no Chromium found"); process.exit(0); }
 
-// ---- the stand-in apps
-const page = name => `<!DOCTYPE html><title>${name}</title><body style="margin:0;height:100vh;background:#cde;font:40px sans-serif">
+// ---- the stand-in apps, with a scrollbar at the right edge, as on Linux
+const page = name => `<!DOCTYPE html><title>${name}</title><style>::-webkit-scrollbar { width: 15px; background: #999; } html { overflow-y: scroll; }</style><body style="margin:0;height:100vh;background:#cde;font:40px sans-serif">
 <button id="edge" style="position:absolute;left:0;top:300px;width:60px;height:60px" onclick="clicks++">≡</button><h1 style="margin-left:90px">${name}</h1><login-box></login-box>
 <script>var clicks = 0, moves = 0, sent = null; addEventListener("touchmove", () => moves++);
 customElements.define("login-box", class extends HTMLElement { connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML =
@@ -130,6 +130,12 @@ try {
   check("As a mouse: a short drag does nothing", await ev(`appOf(page)?.name === "Worker"`) && (await inApp("localhost", `clicks`)) === 0);
   await drag(10, 330, 400, 330);
   check("As a mouse: a swipe from the left edge goes back", await ev(`appOf(page)?.name === "Ha"`), await ev(`page`));
+  await drag(1255, 400, 900, 400);
+  check("As a mouse: and from beside the scrollbar", await ev(`appOf(page)?.name === "Worker"`), await ev(`page`)); await until(ready);
+  await drag(10, 330, 400, 330);
+  await drag(1272, 200, 1275, 500);
+  check("As a mouse: using the scrollbar isn't a swipe", await ev(`appOf(page)?.name === "Ha"`), await ev(`page`));
+  await inApp("app.test", `scrollTo(0, 0)`);
   await drag(640, 795, 640, 400);
   check("As a mouse: a swipe up goes home", await ev(`page === "home"`), await ev(`page`));
   await ev(`goPage("app:" + cfg.apps[0].id, true); true`); await sleep(900);
